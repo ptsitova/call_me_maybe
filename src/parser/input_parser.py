@@ -1,0 +1,98 @@
+import json
+from pathlib import Path
+from pydantic import ValidationError
+from src.exceptions import CustomParseError
+from src.data_models.function_definition import FunctionDefinition
+from src.data_models.prompt import Prompt
+
+
+ACCEPTED_TYPES = {"string",
+                  "number",
+                  "integer",
+                  "boolean",}
+
+
+def load_function_definitions(path: Path) -> list[FunctionDefinition]:
+    """Load and validate function definitions from a JSON file"""
+    data = load_json_file(path)
+
+    # ------ Checks if the input file contains an array of function definitions
+    if not isinstance(data, list):
+        raise CustomParseError(
+            "Function definitions must be stored as a JSON array."
+        )
+
+    try:
+        return [FunctionDefinition.model_validate(function)
+                for function in data]
+    except ValidationError as e:
+        raise CustomParseError("Invalid function definition.") from e
+
+
+def load_prompts(path: Path) -> list[Prompt]:
+    """Load prompts from a JSON file"""
+    data = load_json_file(path)
+
+    # ------------------- Checks if the input file contains an array of prompts
+    if not isinstance(data, list):
+        raise CustomParseError(
+            "Function calling tests (prompts) must be stored as a JSON array."
+        )
+
+    try:
+        return [Prompt.model_validate(prompt)
+                for prompt in data]
+    except ValidationError as e:
+        raise CustomParseError("Invalid prompt definition.") from e
+
+
+def load_json_file(path: Path) -> object:
+    """Load and return JSON data from a JSON file"""
+    if not path.exists():
+        raise FileNotFoundError(f"File not found: {path}")
+
+    try:
+        with path.open("r", encoding="utf-8") as file:
+            data = json.load(file)
+    except PermissionError:
+        raise PermissionError(f"Permission denied: {path}")
+
+    except json.JSONDecodeError as e:
+        raise CustomParseError(f"Invalid JSON in file: {path}") from e
+
+    if not data:
+        raise CustomParseError(f"File contains no data: {path}")
+
+    return data
+
+
+def validate_type(value_type: str, context: str) -> None:
+    """Validate that a type is supported. For parameters and return value"""
+    if value_type not in ACCEPTED_TYPES:
+        raise CustomParseError(f"Unsupported {context} type: {value_type}")
+
+
+def validate_function_definition(function: FunctionDefinition) -> None:
+    """Validate the parameter and return types of a function"""
+    for parameter_name, parameter in function.parameters.items():
+        validate_type(parameter.type, f"parameter '{parameter_name}'")
+
+    validate_type(function.returns.type, "return")
+
+
+def validate_unique_function_names(
+    functions: list[FunctionDefinition]
+    ) -> None:
+    """Validate that function names are unique"""
+    names = [function.name for function in functions]
+
+    if len(names) != len(set(names)):
+        raise CustomParseError("Function names must be unique.")
+
+
+def validate_function_definitions(functions: list[FunctionDefinition]) -> None:
+    """Validate all provided function definitions"""
+    validate_unique_function_names(functions)
+
+    for function in functions:
+        validate_function_definition(function)
