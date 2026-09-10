@@ -26,7 +26,7 @@ def load_function_definitions(path: Path) -> list[FunctionDefinition]:
         return [FunctionDefinition.model_validate(function)
                 for function in data]
     except ValidationError as e:
-        raise CustomParseError("Invalid function definition.") from e
+        raise CustomParseError("Invalid function definition.")
 
 
 def load_prompts(path: Path) -> list[Prompt]:
@@ -43,22 +43,27 @@ def load_prompts(path: Path) -> list[Prompt]:
         return [Prompt.model_validate(prompt)
                 for prompt in data]
     except ValidationError as e:
-        raise CustomParseError("Invalid prompt definition.") from e
+        raise CustomParseError("Invalid prompt definition.")
 
 
 def load_json_file(path: Path) -> object:
     """Load and return JSON data from a JSON file"""
+    data = 0
+
     if not path.exists():
-        raise FileNotFoundError(f"File not found: {path}")
+        raise CustomParseError(f"File not found: {path}")
 
     try:
         with path.open("r", encoding="utf-8") as file:
             data = json.load(file)
     except PermissionError:
-        raise PermissionError(f"Permission denied: {path}")
+        raise CustomParseError(f"Permission denied: {path}")
 
     except json.JSONDecodeError as e:
-        raise CustomParseError(f"Invalid JSON in file: {path}") from e
+        if data == 0:
+            raise CustomParseError(f"File contains no data: {path}")
+        else:
+            raise CustomParseError(f"Invalid JSON in file: {path}")
 
     if not data:
         raise CustomParseError(f"File contains no data: {path}")
