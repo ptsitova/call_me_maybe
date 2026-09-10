@@ -65,9 +65,6 @@ def load_json_file(path: Path) -> object:
         else:
             raise CustomParseError(f"Invalid JSON in file: {path}")
 
-    if not data:
-        raise CustomParseError(f"File contains no data: {path}")
-
     return data
 
 
