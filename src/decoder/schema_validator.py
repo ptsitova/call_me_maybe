@@ -86,47 +86,56 @@ def _matches_type(value: Any, expected_type: str) -> bool:
 def _is_valid_incomplete_call(text: str,
                               functions: list[FunctionDefinition]) -> bool:
     """Validate the schema of an incomplete function call"""
-    if not text.startswith("{"):
+    name_prefix = '{"name":"'
+
+    if not text.startswith(name_prefix):
         return False
 
-    if '"name"' not in text:
-        return _valid_name_prefix(text)
+    name_text = text[len(name_prefix):]
 
-    name = _extract_complete_name(text)
+    # The function name is still being generated
+    if '"' not in name_text:
+        return _valid_name_prefix(text, functions)
 
-    if name is None:
-        return _valid_name_prefix(text)
+    name, remainder = name_text.split('"', 1)
 
     function = _find_function(name, functions)
 
     if function is None:
         return False
 
-    if '"parameters"' not in text:
+    # Function name is complete
+    # The next part must begin with ,"parameters"
+    if remainder == "":
+        return True
+
+    if remainder == ",":
+        return True
+
+    parameter_key_prefix = ',"parameters"'
+
+    if parameter_key_prefix.startswith(remainder):
+        return True
+
+    if remainder.startswith(parameter_key_prefix):
         return _valid_parameters_key_prefix(text)
 
-    return _valid_parameters_prefix(text, function)
+    return False
 
 
-def _valid_name_prefix(text: str) -> bool:
-    """Return True if the beginning of the name field is valid"""
-    allowed_prefixes = (
-        "{",
-        '{"',
-        '{"n',
-        '{"na',
-        '{"nam',
-        '{"name',
-        '{"name"',
-        '{"name":',
-        '{"name":"',
-    )
+def _valid_name_prefix(text: str,
+                       functions: list[FunctionDefinition]) -> bool:
+    """Return True if the partial function name matches a known function"""
+    prefix = '{"name":"'
 
-    if text in allowed_prefixes:
-        return True
+    if not text.startswith(prefix):
+        return False
 
-    if text.startswith('{"name":"'):
-        return True
+    partial_name = text[len(prefix):]
+
+    for function in functions:
+        if function.name.startswith(partial_name):
+            return True
 
     return False
 
@@ -167,11 +176,16 @@ def _valid_parameters_prefix(text: str,
 
     parameters_text = text[parameters_start + len('"parameters":'):]
 
-    if parameters_text in ("", "{"):
+    # The value has not started yet
+    if parameters_text == "":
         return True
 
+    # The parameters value must be a JSON object
     if not parameters_text.startswith("{"):
         return False
+
+    if parameters_text == "{":
+        return True
 
     # Once we have a complete JSON object, validate its contents
     try:
@@ -265,7 +279,7 @@ def _valid_parameter_value_prefix(value_text: str,
 
     if expected_type in {"number", "integer"}:
         return (
-            value_text[0].isdigit()
+            value_text[0] in "0123456789"
             or value_text[0] in "-."
         )
 
