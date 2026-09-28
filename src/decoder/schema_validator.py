@@ -1,7 +1,125 @@
 import json
-from typing import Any
+from typing import Any, Optional
 from src.data_models.function_definition import FunctionDefinition
+from src.decoder.schema_state import SchemaContext, SchemaState
 from src.decoder.constrained_decoder import is_valid_json_prefix
+
+
+def _function_name_state(prefix: str,
+                         functions: list[FunctionDefinition]) -> SchemaContext:
+    """Validate a partial function name"""
+    if any(function.name.startswith(prefix) for function in functions):
+        return SchemaContext(SchemaState.EXPECTING_FUNCTION_NAME)
+
+    return SchemaContext(SchemaState.INVALID)
+
+
+def _function_exists(name: str,
+                     functions: list[FunctionDefinition]) -> bool:
+    """Return whether a function with the given name exists"""
+    return any(function.name == name for function in functions)
+
+
+def get_schema_state(text: str,
+                       functions: list[FunctionDefinition]) -> SchemaContext:
+    """Determine the current state of a function-call JSON prefix"""
+    if not text:
+        return SchemaContext(SchemaState.ROOT)
+
+    if text == "{":
+        return SchemaContext(SchemaState.EXPECTING_NAME)
+
+    name_prefix = '{"name"'
+
+    if text.startswith(name_prefix):
+        remainder = text[len(name_prefix):]
+
+        if remainder == "":
+            return SchemaContext(SchemaState.EXPECTING_FUNCTION_NAME)
+
+    # We need to determine whether we are currently inside the function name string
+    if text.startswith('{"name":"'):
+        function_name_prefix = text[len('{"name":"'):]
+
+        if '"' not in function_name_prefix:
+            return _function_name_state(function_name_prefix, functions)
+
+        function_name = function_name_prefix.split('"', 1)[0]
+
+        if not _function_exists(function_name, functions):
+            return SchemaContext(SchemaState.INVALID)
+
+        after_name = function_name_prefix[len(function_name):]
+
+        if after_name == '"':
+            return SchemaContext(SchemaState.EXPECTING_PARAMETERS_KEY,
+                                 function_name=function_name)
+
+        if after_name.startswith('",'):
+            remainder = after_name[2:]
+
+            if remainder == "":
+                return SchemaContext(SchemaState.EXPECTING_PARAMETERS_KEY,
+                                     function_name=function_name)
+
+    if text.startswith('{"name":"'):
+        function_name_prefix = text[len('{"name":"'):]
+
+        if '"' not in function_name_prefix:
+            return _function_name_state(function_name_prefix, functions)
+
+        function_name, remainder = function_name_prefix.split('"', 1)
+
+        if not _function_exists(function_name, functions):
+            return SchemaContext(SchemaState.INVALID)
+
+        if remainder == "":
+            return SchemaContext(SchemaState.EXPECTING_PARAMETERS_KEY,
+                                 function_name=function_name)
+
+        if remainder == ',"':
+            return SchemaContext(SchemaState.EXPECTING_PARAMETERS_KEY,
+                                 function_name=function_name)
+
+        if remainder.startswith(',"'):
+            key_prefix = remainder[2:]
+
+            if key_prefix == "parameters":
+                return SchemaContext(SchemaState.EXPECTING_PARAMETERS_KEY,
+                                     function_name=function_name)
+
+            if "parameters".startswith(key_prefix):
+                return SchemaContext(SchemaState.EXPECTING_PARAMETERS_KEY,
+                                     function_name=function_name)
+
+        if remainder.startswith(',"parameters"'):
+            after_key = remainder[len(',"parameters"'):]
+
+            if after_key == "":
+                return SchemaContext(SchemaState.EXPECTING_PARAMETERS_KEY,
+                                     function_name=function_name)
+
+            if after_key == ":":
+                return SchemaContext(SchemaState.EXPECTING_PARAMETERS_OBJECT,
+                                     function_name=function_name)
+
+            if after_key == ":{":
+                return SchemaContext(SchemaState.EXPECTING_PARAMETER_NAME,
+                                     function_name=function_name)
+
+    return SchemaContext(SchemaState.INVALID)
+
+
+def get_function_name_prefix(text: str,
+                             functions: list[FunctionDefinition]) -> Optional[str]:
+    """Return the partial function name if the text matches one"""
+    prefix = text[len('{"name":"'):]
+
+    for function in functions:
+        if function.name.startswith(prefix):
+            return prefix
+
+    return None
 
 
 def is_valid_function_call_prefix(text: str,

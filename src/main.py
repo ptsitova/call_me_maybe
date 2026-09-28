@@ -10,10 +10,43 @@ from src.decoder.token_filter import get_valid_token_ids
 from src.decoder.generator import generate_function_call
 from src.decoder.vocabulary import load_vocabulary
 from torch import FunctionSchema
+from src.decoder.schema_validator import get_schema_state
+
+
+def test_schema_states() -> None:
+    """Test schema-aware state detection"""
+    functions = load_function_definitions(
+        Path("data/input/functions_definition.json")
+    )
+
+    tests = [
+        "",
+        "{",
+        '{"name":"',
+        '{"name":"fn',
+        '{"name":"fn_add',
+        '{"name":"fn_add_numbers"',
+        '{"name":"fn_add_numbers",',
+        '{"name":"fn_add_numbers","parameters"',
+        '{"name":"fn_add_numbers","parameters":',
+        '{"name":"fn_add_numbers","parameters":{',
+        '{"name":"fn_add_numbers","parameters":{"a":',
+        '{"name":"fn_add_numbers","parameters":{"a":40',
+    ]
+
+    print("\nSchema state tests:")
+
+    for text in tests:
+        context = get_schema_state(text, functions)
+
+        print(
+            f"{context.state.value:>35} | "
+            f"{text!r}"
+        )
 
 
 def test_function_name_prefixes(functions: list[FunctionDefinition]) -> None:
-    """Test that function name prefixes are constrained."""
+    """Test that function name prefixes are constrained"""
     valid_prefixes = [
         '{"name":"',
         '{"name":"fn',
@@ -232,6 +265,7 @@ def main() -> None:
     test_schema_validation()
     test_token_filter(model)
     # test_generation(model)
+    test_schema_states()
 
 
 if __name__ == "__main__":

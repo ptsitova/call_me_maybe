@@ -26,7 +26,7 @@ def load_function_definitions(path: Path) -> list[FunctionDefinition]:
         return [FunctionDefinition.model_validate(function)
                 for function in data]
     except ValidationError as e:
-        raise CustomParseError("Invalid function definition.")
+        raise CustomParseError("Invalid function definition.") from e
 
 
 def load_prompts(path: Path) -> list[Prompt]:
@@ -43,7 +43,7 @@ def load_prompts(path: Path) -> list[Prompt]:
         return [Prompt.model_validate(prompt)
                 for prompt in data]
     except ValidationError as e:
-        raise CustomParseError("Invalid prompt definition.")
+        raise CustomParseError("Invalid prompt definition.") from e
 
 
 def load_json_file(path: Path) -> object:
