@@ -2,6 +2,8 @@ import math
 from llm_sdk import Small_LLM_Model
 from src.data_models.function_definition import FunctionDefinition
 from src.decoder.token_filter import get_valid_token_ids
+from src.decoder.schema_state import SchemaState
+from src.decoder.schema_validator import get_schema_state
 
 
 def generate_function_call(model: Small_LLM_Model,
@@ -37,7 +39,9 @@ def generate_function_call(model: Small_LLM_Model,
         )
         print(f"Current output: {generated_text!r}")
 
-        if generated_text.endswith("}}"):
+        context = get_schema_state(generated_text, functions)
+
+        if context.state == SchemaState.COMPLETE:
             break
 
     return generated_text
