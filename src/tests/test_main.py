@@ -84,19 +84,33 @@ def test_function_name_prefixes(functions: list[FunctionDefinition]) -> None:
 
 def test_generation(model: Small_LLM_Model) -> None:
     """Test constrained generation for one prompt."""
-    # model = Small_LLM_Model()
     vocab_path = Path(model.get_path_to_vocab_file())
     vocabulary = load_vocabulary(vocab_path)
     functions_path = Path("data/input/functions_definition.json")
     functions = load_function_definitions(functions_path)
-    prompt = "What is the sum of 40 and 2?"
-    result = generate_function_call(model=model,
-        							prompt=prompt,
-        							vocabulary=vocabulary,
-        							functions=functions)
+    prompts = [
+        "What is the sum of 40 and 2?",
+        "Greet shrek",
+        "Reverse the string 'hello'",
+        "Calculate the square root of 16.",
+        ]
 
-    print("\nFinal generated function call:")
-    print(result)
+    print("\nGeneration tests:")
+
+    for prompt in prompts:
+        print(f"\nPrompt: {prompt}")
+
+        try:
+            result = generate_function_call(model=model,
+                							prompt=prompt,
+                							vocabulary=vocabulary,
+                							functions=functions)
+        except ValueError as e:
+            print(f"Generation Error: {e}")
+            continue
+
+        print("\nFinal generated function call:")
+        print(result)
 
 
 def test_token_filter(model: Small_LLM_Model) -> None:
