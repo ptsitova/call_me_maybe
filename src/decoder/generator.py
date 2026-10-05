@@ -1,4 +1,5 @@
 import math
+import json
 from llm_sdk import Small_LLM_Model
 from src.data_models.function_definition import FunctionDefinition
 from src.decoder.token_filter import get_valid_token_ids
@@ -12,14 +13,25 @@ def generate_function_call(model: Small_LLM_Model,
                            functions: list[FunctionDefinition],
                            max_tokens: int = 100) -> str:
     """Generate a schema-valid function call token by token"""
+    function_definitions = [function.model_dump() for function in functions]
+
     model_input = ("You are a function calling assistant.\n"
-                   "Return only the JSON function call.\n\n"
+                   "Choose the function that best matches the user's request\n"
+                   "from the functions listed below.\n"
+                   "Extract all required parameters from the user's request.\n"
+                   "If the user puts quotation marks around a string, do not "
+                   "include those surrounding quotation marks in the string "
+                   "value. Return only the JSON function call.\n\n"
+                   "Available functions:\n"
+                   f"{json.dumps(function_definitions, ensure_ascii=False)}\n\n"
                    f"User request: {prompt}\n")
 
     encoded = model.encode(model_input)
     input_ids = encoded.tolist()[0]
 
     generated_text = ""
+
+    completed = False
 
     for _ in range(max_tokens):
         token_id = select_next_token(model=model,
@@ -42,7 +54,12 @@ def generate_function_call(model: Small_LLM_Model,
         context = get_schema_state(generated_text, functions)
 
         if context.state == SchemaState.COMPLETE:
+            completed = True
             break
+
+    if not completed:
+        raise ValueError("Generation reached the max number of tokens "
+                         "without producing a complete function call.")
 
     return generated_text
 

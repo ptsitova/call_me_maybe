@@ -43,18 +43,23 @@ def _function_name_state(prefix: str,
 
 
 def _parameter_name_state(prefix: str,
-                          function: FunctionDefinition) -> SchemaContext:
+                          function: FunctionDefinition,
+                          seen_parameters: set[str]) -> SchemaContext:
     """
     Determine the state of a partial parameter name.
 
     Args:
         prefix: Partial parameter name.
         function: Function whose parameters are being generated.
+        seen_parameters: Parameters already generated in the object.
 
     Returns:
         Schema context describing whether the parameter name is valid.
     """
-    if any(name.startswith(prefix) for name in function.parameters):
+    if any(
+        name.startswith(prefix) and name not in seen_parameters
+        for name in function.parameters
+        ):
         return SchemaContext(SchemaState.EXPECTING_PARAMETER_NAME)
 
     return SchemaContext(SchemaState.INVALID)
@@ -448,7 +453,7 @@ def _parse_parameters_prefix(text: str,
             if parameter_name is None:
                 return SchemaContext(SchemaState.INVALID)
 
-            return _parameter_name_state(parameter_name, function)
+            return _parameter_name_state(parameter_name, function, seen_parameters)
 
         if parameter_name is None:
             return SchemaContext(SchemaState.INVALID)
