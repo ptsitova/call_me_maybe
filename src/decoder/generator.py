@@ -1,8 +1,9 @@
 import math
 import json
 from llm_sdk import Small_LLM_Model
+from pydantic import model_validator
 from src.data_models.function_definition import FunctionDefinition
-from src.decoder.token_filter import get_valid_token_ids
+from src.decoder.token_filter import get_best_valid_token_id
 from src.decoder.schema_state import SchemaState
 from src.decoder.schema_validator import get_schema_state
 
@@ -40,16 +41,16 @@ def generate_function_call(model: Small_LLM_Model,
                                      vocabulary=vocabulary,
                                      functions=functions)
 
-        token_text = vocabulary[token_id]
+        token_text = model.decode([token_id])
 
         generated_text += token_text
         input_ids.append(token_id)
 
-        print(
-            f"Token ID={token_id:>6} "
-            f"token={token_text!r}"
-        )
-        print(f"Current output: {generated_text!r}")
+        # print(
+        #     f"Token ID={token_id:>6} "
+        #     f"token={token_text!r}"
+        # )
+        # print(f"Current output: {generated_text!r}")
 
         context = get_schema_state(generated_text, functions)
 
@@ -72,21 +73,28 @@ def select_next_token(model: Small_LLM_Model,
     """Select the highest-logit token that keeps the output valid"""
     logits = model.get_logits_from_input_ids(input_ids)
 
-    valid_token_ids = get_valid_token_ids(current_text,
-                                          vocabulary,
-                                          functions)
+    # valid_token_ids = get_valid_token_ids(model,
+    #                                       current_text,
+    #                                       vocabulary,
+    #                                       functions)
 
-    if not valid_token_ids:
-        raise ValueError("No valid tokens remain for the current JSON prefix.")
+    # if not valid_token_ids:
+    #     raise ValueError("No valid tokens remain for the current JSON prefix.")
 
-    best_token_id = valid_token_ids[0]
-    best_logit = -math.inf
+    # best_token_id = valid_token_ids[0]
+    # best_logit = -math.inf
 
-    for token_id in valid_token_ids:
-        logit = logits[token_id]
+    # for token_id in valid_token_ids:
+    #     logit = logits[token_id]
 
-        if logit > best_logit:
-            best_logit = logit
-            best_token_id = token_id
+    #     if logit > best_logit:
+    #         best_logit = logit
+    #         best_token_id = token_id
 
-    return best_token_id
+    # return best_token_id
+
+    return get_best_valid_token_id(model=model,
+                                   current_text=current_text,
+                                   vocabulary=vocabulary,
+                                   functions=functions,
+                                   logits=logits)
