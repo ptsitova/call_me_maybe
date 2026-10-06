@@ -659,8 +659,8 @@ def is_valid_function_call_prefix(text: str,
     Returns:
         True if the prefix can still become a valid function call.
     """
-    if not is_valid_json_prefix(text):
-        return False
+    # if not is_valid_json_prefix(text):
+    #     return False
 
     context = get_schema_state(text, functions)
 

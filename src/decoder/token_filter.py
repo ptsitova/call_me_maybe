@@ -3,7 +3,8 @@ from operator import is_
 import numpy as np
 from llm_sdk import Small_LLM_Model
 from src.data_models.function_definition import FunctionDefinition
-from src.decoder.schema_validator import is_valid_function_call_prefix
+from src.decoder.schema_state import SchemaContext, SchemaState
+from src.decoder.schema_validator import get_schema_state, is_valid_function_call_prefix
 
 
 def get_valid_token_ids(model: Small_LLM_Model,
@@ -54,13 +55,11 @@ def get_valid_token_ids(model: Small_LLM_Model,
 
 #     raise ValueError("No valid tokens remain for the current JSON prefix.")
 
-def get_best_valid_token_id(
-    model: Small_LLM_Model,
-    current_text: str,
-    vocabulary: dict[int, str],
-    functions: list[FunctionDefinition],
-    logits: list[float],
-) -> int:
+def get_best_valid_token_id(model: Small_LLM_Model,
+                            current_text: str,
+                            vocabulary: dict[int, str],
+                            functions: list[FunctionDefinition],
+                            logits: list[float]) -> tuple[int, SchemaContext]:
     """Return the highest-logit token that preserves schema validity."""
     scores = np.asarray(logits)
     total_tokens = len(scores)
@@ -69,7 +68,7 @@ def get_best_valid_token_id(
         raise ValueError("The model returned no token logits.")
 
     checked_token_ids: set[int] = set()
-    batch_size = min(256, total_tokens)
+    batch_size = min(50, total_tokens)
 
     while True:
         start = total_tokens - batch_size
@@ -95,9 +94,10 @@ def get_best_valid_token_id(
                 continue
 
             candidate_text = current_text + token_text
+            context = get_schema_state(candidate_text, functions)
 
-            if is_valid_function_call_prefix(candidate_text, functions):
-                return token_id
+            if context.state != SchemaState.INVALID:
+                return token_id, context
 
         if batch_size == total_tokens:
             break

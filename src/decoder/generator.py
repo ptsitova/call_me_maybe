@@ -1,11 +1,11 @@
-import math
+# import math
 import json
 from llm_sdk import Small_LLM_Model
-from pydantic import model_validator
+# from pydantic import model_validator
 from src.data_models.function_definition import FunctionDefinition
 from src.decoder.token_filter import get_best_valid_token_id
-from src.decoder.schema_state import SchemaState
-from src.decoder.schema_validator import get_schema_state
+from src.decoder.schema_state import SchemaState, SchemaContext
+# from src.decoder.schema_validator import get_schema_state
 
 
 def generate_function_call(model: Small_LLM_Model,
@@ -35,7 +35,7 @@ def generate_function_call(model: Small_LLM_Model,
     completed = False
 
     for _ in range(max_tokens):
-        token_id = select_next_token(model=model,
+        token_id, context = select_next_token(model=model,
                                      input_ids=input_ids,
                                      current_text=generated_text,
                                      vocabulary=vocabulary,
@@ -52,9 +52,10 @@ def generate_function_call(model: Small_LLM_Model,
         # )
         # print(f"Current output: {generated_text!r}")
 
-        context = get_schema_state(generated_text, functions)
+        # context = get_schema_state(generated_text, functions)
 
         if context.state == SchemaState.COMPLETE:
+            print(f"Current output: {generated_text!r}")
             completed = True
             break
 
@@ -69,7 +70,7 @@ def select_next_token(model: Small_LLM_Model,
                       input_ids: list[int],
                       current_text: str,
                       vocabulary: dict[int, str],
-                      functions: list[FunctionDefinition]) -> int:
+                      functions: list[FunctionDefinition]) -> tuple[int, SchemaContext]:
     """Select the highest-logit token that keeps the output valid"""
     logits = model.get_logits_from_input_ids(input_ids)
 
