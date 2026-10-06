@@ -1,4 +1,5 @@
 # import math
+import time
 import json
 from llm_sdk import Small_LLM_Model
 # from pydantic import model_validator
@@ -29,20 +30,25 @@ def generate_function_call(model: Small_LLM_Model,
 
     encoded = model.encode(model_input)
     input_ids = encoded.tolist()[0]
-
     generated_text = ""
-
     completed = False
 
+    logits_time = 0.0
+    filter_time = 0.0
+
     for _ in range(max_tokens):
-        token_id, context = select_next_token(model=model,
-                                     input_ids=input_ids,
-                                     current_text=generated_text,
-                                     vocabulary=vocabulary,
-                                     functions=functions)
+        (token_id, context, token_logits_time, token_filter_time) = select_next_token(
+            model=model,
+            input_ids=input_ids,
+            current_text=generated_text,
+            vocabulary=vocabulary,
+            functions=functions
+            )
+
+        logits_time += token_logits_time
+        filter_time += token_filter_time
 
         token_text = model.decode([token_id])
-
         generated_text += token_text
         input_ids.append(token_id)
 
@@ -59,6 +65,13 @@ def generate_function_call(model: Small_LLM_Model,
             completed = True
             break
 
+    print(
+        f"Prompt: {prompt!r}\n"
+        f"  logits: {logits_time:.2f}s\n"
+        f"  filter: {filter_time:.2f}s\n"
+        f"  tokens: {len(input_ids) - len(encoded.tolist()[0])}\n"
+    )
+
     if not completed:
         raise ValueError("Generation reached the max number of tokens "
                          "without producing a complete function call.")
@@ -70,9 +83,11 @@ def select_next_token(model: Small_LLM_Model,
                       input_ids: list[int],
                       current_text: str,
                       vocabulary: dict[int, str],
-                      functions: list[FunctionDefinition]) -> tuple[int, SchemaContext]:
+                      functions: list[FunctionDefinition]) -> tuple[int, SchemaContext, float, float]:
     """Select the highest-logit token that keeps the output valid"""
+    logits_start = time.perf_counter()
     logits = model.get_logits_from_input_ids(input_ids)
+    logits_time = time.perf_counter() - logits_start
 
     # valid_token_ids = get_valid_token_ids(model,
     #                                       current_text,
@@ -94,8 +109,20 @@ def select_next_token(model: Small_LLM_Model,
 
     # return best_token_id
 
-    return get_best_valid_token_id(model=model,
-                                   current_text=current_text,
-                                   vocabulary=vocabulary,
-                                   functions=functions,
-                                   logits=logits)
+    filter_start = time.perf_counter()
+    token_id, context = get_best_valid_token_id(
+        model=model,
+        current_text=current_text,
+        vocabulary=vocabulary,
+        functions=functions,
+        logits=logits,
+    )
+    filter_time = time.perf_counter() - filter_start
+
+    return token_id, context, logits_time, filter_time
+
+    # return get_best_valid_token_id(model=model,
+    #                                current_text=current_text,
+    #                                vocabulary=vocabulary,
+    #                                functions=functions,
+    #                                logits=logits)
