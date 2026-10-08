@@ -232,6 +232,8 @@ def _is_valid_string_prefix(value: str) -> bool:
 
     for character in value[1:]:
         if escaped:
+            if character not in '"\\/bfnrtu':
+                return False
             escaped = False
             continue
 

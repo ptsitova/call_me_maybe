@@ -82,14 +82,19 @@ def main() -> None:
         # ------------------------------------------------- Process each prompt
         results: list[FunctionCallResult] = []
         for prompt in prompts:
-            generated_text = generate_function_call(
-                model=model,
-                prompt=prompt.prompt,
-                vocabulary=vocabulary,
-                functions=functions
-                )
-            result = parse_generated_call(generated_text, prompt.prompt)
-            results.append(result)
+            try:
+                generated_text = generate_function_call(
+                    model=model,
+                    prompt=prompt.prompt,
+                    vocabulary=vocabulary,
+                    functions=functions
+                    )
+                result = parse_generated_call(generated_text, prompt.prompt)
+                results.append(result)
+            except (ValueError, CustomParseError) as e:
+                print(f"Warning: skipping prompt {prompt.prompt!r}: {e}",
+                      file=sys.stderr)
+                continue
 
         # -------------------------------------------------------- Write output
         write_output(results, args.output)

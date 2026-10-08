@@ -1,4 +1,4 @@
-from operator import is_
+# from operator import is_
 
 import numpy as np
 from llm_sdk import Small_LLM_Model
@@ -55,11 +55,13 @@ def get_valid_token_ids(model: Small_LLM_Model,
 
 #     raise ValueError("No valid tokens remain for the current JSON prefix.")
 
+
 def get_best_valid_token_id(model: Small_LLM_Model,
                             current_text: str,
                             vocabulary: dict[int, str],
                             functions: list[FunctionDefinition],
-                            logits: list[float]) -> tuple[int, SchemaContext]:
+                            logits: list[float],
+                            forbidden_ids: set[int] | None = None) -> tuple[int, SchemaContext]:
     """Return the highest-logit token that preserves schema validity."""
     scores = np.asarray(logits)
     total_tokens = len(scores)
@@ -84,6 +86,9 @@ def get_best_valid_token_id(model: Small_LLM_Model,
                 continue
 
             checked_token_ids.add(token_id)
+
+            if forbidden_ids and token_id in forbidden_ids:
+                continue
 
             if token_id not in vocabulary:
                 continue
