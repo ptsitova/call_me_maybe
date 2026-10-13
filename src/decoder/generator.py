@@ -97,6 +97,7 @@ def generate_function_call(model: Small_LLM_Model,
     function_definitions = [selected_function.model_dump(exclude={"returns"})]
 
     model_input = ("Extract the parameter values from the user's request.\n"
+                   "Preserve all numbers exactly as in prompt.\n"
                    "Preserve exact string content.\n"
                    "Return only the JSON function call.\n"
                    "Function:\n"
@@ -115,8 +116,11 @@ def generate_function_call(model: Small_LLM_Model,
     last_two_tokens: list[int] = []
 
     for _ in range(max_tokens):
-        # ------------------------ Prevent greedy repetition inside strings
-        forbidden: set[int] = set(last_two_tokens[-2:])
+        # ------------ Forbid a token only if it would repeat 3+ times in a row
+        forbidden: set[int] = set()
+
+        if len(last_two_tokens) == 2 and last_two_tokens[0] == last_two_tokens[1]:
+            forbidden = {last_two_tokens[0]}
 
         (token_id, context, token_logits_time, token_filter_time) = select_next_token(
             model=model,

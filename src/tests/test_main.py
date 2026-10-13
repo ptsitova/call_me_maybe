@@ -129,6 +129,7 @@ def test_token_filter(model: Small_LLM_Model) -> None:
     current_text = ('{"name":"fn_add_numbers","parameters":')
 
     valid_token_ids = get_valid_token_ids(
+        model,
         current_text,
         vocabulary,
         functions,
