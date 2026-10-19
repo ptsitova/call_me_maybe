@@ -1,7 +1,7 @@
 [project]
 name = "Call_Me_Maybe"
 version = "0.0.1"
-requires-python = ">=3.13"
+requires-python = ">=3.12"
 readme = "README.md"
 description = """
 This project creates a function calling tool that translates natural language
@@ -23,26 +23,30 @@ dev = [
     "mypy>=2.3.0",
     "pytest>=9.1.1",
     "uv>=0.12.1",
-    "pudb>=2025.1.5",
 ]
 
 [tool.mypy]
 exclude = [
     '^llm_sdk/',
     '^.venv',
-    "moulinette"
+    "moulinette",
+    '^src/tests/',
 ]
 
 [[tool.mypy.overrides]]
 module = "llm_sdk.*"
-ignore_errors = true
+
 
 [tool.flake8]
 exclude = [
     ".venv/",
     "llm_sdk/",
-    "moulinette"
+    "moulinette",
+    "^src/tests/",
 ]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
 
 [tool.uv.workspace]
 members = [

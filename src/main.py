@@ -113,3 +113,6 @@ def main() -> None:
 
 if __name__ == "__main__":
 	main()
+
+
+# type number should be float and in is int 

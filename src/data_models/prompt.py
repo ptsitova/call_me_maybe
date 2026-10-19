@@ -1,9 +1,9 @@
 from typing import Any
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class Prompt(BaseModel):
-	"""Represent a single user prompt and its function-calling state.
+    """Represent a single user prompt and its function-calling state.
 
     Holds the raw prompt text and the selected function name (if any)
     and extracted parameters, and builds the chat-formatted
@@ -15,6 +15,8 @@ class Prompt(BaseModel):
         parameters (dict[str, Any]): Extracted parameters for the function
     """
 
-	prompt: str = Field(default="")
-	name: str = Field(default="")
-	parameters: dict[str, Any] = Field(default_factory=dict)
+    model_config = ConfigDict(extra="forbid")
+
+    prompt: str = Field(default="")
+    name: str = Field(default="")
+    parameters: dict[str, Any] = Field(default_factory=dict)

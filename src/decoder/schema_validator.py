@@ -165,22 +165,13 @@ def _is_valid_number_prefix(value: str) -> bool:
     exponent_index: Optional[int] = None
 
     for index, character in enumerate(value):
-        if character in ".eE":
+        if character in "eE":
             if exponent_index is not None:
                 return False
 
             exponent_index = index
 
-    if exponent_index is None:
-        if "." not in value:
-            return value.isdigit()
-
-        before_decimal, after_decimal = value.split(".", 1)
-
-        return before_decimal.isdigit() and after_decimal.isdigit()
-
-    mantissa = value[:exponent_index]
-    exponent = value[exponent_index + 1:]
+    mantissa = value if exponent_index is None else value[:exponent_index]
 
     if not mantissa:
         return False
@@ -196,8 +187,16 @@ def _is_valid_number_prefix(value: str) -> bool:
     elif not mantissa.isdigit():
         return False
 
+    if exponent_index is None:
+        return True
+
+    exponent = value[exponent_index + 1:]
+
     if exponent in {"", "+", "-"}:
         return True
+
+    if exponent[0] in "+-":
+        return exponent[1:].isdigit()
 
     return exponent.isdigit()
 

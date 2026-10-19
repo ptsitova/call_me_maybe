@@ -28,34 +28,6 @@ def get_valid_token_ids(model: Small_LLM_Model,
     return valid_token_ids
 
 
-# -------------------------------------------- Speed buddy. Optimized via NumPy
-# def get_best_valid_token_id(model: Small_LLM_Model,
-#                             current_text: str,
-#                             vocabulary: dict[int, str],
-#                             functions: list[FunctionDefinition],
-#                             logits: list[float]) -> int:
-#     """Return the highest-logit token that preserves schema validity"""
-#     token_ids = np.argsort(np.asarray(logits))[::-1]
-
-#     for token_id_value in token_ids:
-#         token_id = int(token_id_value)
-
-#         if token_id not in vocabulary:
-#             continue
-
-#         token_text = model.decode([token_id])
-
-#         if not token_text:
-#             continue
-
-#         candidate_text = current_text + token_text
-
-#         if is_valid_function_call_prefix(candidate_text, functions):
-#             return token_id
-
-#     raise ValueError("No valid tokens remain for the current JSON prefix.")
-
-
 def get_best_valid_token_id(model: Small_LLM_Model,
                             current_text: str,
                             vocabulary: dict[int, str],

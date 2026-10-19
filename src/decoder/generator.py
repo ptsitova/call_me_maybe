@@ -1,13 +1,10 @@
-# import math
 import time
 import numpy as np
 import json
 from llm_sdk import Small_LLM_Model
-# from pydantic import model_validator
 from src.data_models.function_definition import FunctionDefinition
 from src.decoder.token_filter import get_best_valid_token_id
 from src.decoder.schema_state import SchemaState, SchemaContext
-# from src.decoder.schema_validator import get_schema_state
 
 
 def _get_function_by_name(name: str,

@@ -25,13 +25,12 @@ OUTPUT_DIR			:= data/output
 OUTPUT				:= data/output/function_calling_results.json
 MOULINETTE_OUTPUT	:= ../data/output/function_calling_results.json
 
-TEST_DIR			:= data/test
-TEST				:= data/test/prompt_test.json
-
 #------------------------------------------------------------------- Components
 PYTHON				:= python3
 VENV				:= .venv
-RUN_COMMAND			:= ${VENV}/bin/uv run python
+# RUN_COMMAND			:= ${VENV}/bin/uv run python
+# ------------------------------- uv run automatically uses the project's .venv
+RUN_COMMAND			:= uv run python
 DEBUGGER			:= pdb
 
 MYPY_FLAGS 			:= . \
@@ -59,17 +58,14 @@ MOULINETTE_STD_ARGS	:= --functions_definition ${MOULINETTE_FUNC_DEF} \
 					   --output ${OUTPUT} \
 					   --visual_mode True
 
-VISUAL_ARGS			:= --functions_definition ${FUNC_DEF} \
-					   --input ${INPUT} \
-					   --output ${OUTPUT} \
-					   --visual_mode True
+
 
 $(VENV):
 	@echo "${YELLOW}Creating virtual environment...${RESET}"
 	@uv venv  --prompt Call_Me_Maybe > /dev/null 2>&1
 
-# 	@echo "${CYAN}	RUN 'source ./env/bin/activate \
-# 	('activate.fish' if using fish)${RESET}"
+	@echo "${CYAN}	RUN 'source ./env/bin/activate \
+	('activate.fish' if using fish)${RESET}"
 
 $(OUTPUT_DIR):
 	@mkdir -p $(OUTPUT_DIR)
@@ -82,24 +78,16 @@ $(TEST_DIR):
 #--------------------------------------------------------------------- Commands
 install: $(VENV)
 	@echo "${YELLOW}Installing dependencies...${RESET}"
-	@uv sync --link-mode=copy 2>/dev/null
+	@uv sync
 	@echo "${GREEN}\nEverything successfully installed${RESET}"
 
-run: install $(OUTPUT_DIR)
+run: $(VENV) $(OUTPUT_DIR)
 	@echo "${PURPLE}\nRunning Call_Me_Maybe...${RESET}"
 	@ ${RUN_COMMAND} -m src ${STD_ARGS}
 
-debug: $(VENV) install $(OUTPUT_DIR)
+debug: $(VENV) $(OUTPUT_DIR)
 	@echo "${PURPLE}Running in debug mode with $(DEBUGGER)...${RESET}"
-	@$(RUN_COMMAND) -m $(DEBUGGER) -m src $(TEST_ARG)
-
-test: install $(TEST_DIR) $(OUTPUT_DIR)
-	@echo "${PURPLE}\nRunning with test file...${RESET}"
-	@ ${RUN_COMMAND} -m src ${TEST_ARG} --visual_mode True
-
-visual: install $(OUTPUT_DIR)
-	@echo "${YELLOW}\nRunning in visual mode...${RESET}"
-	@ ${RUN_COMMAND} -m src ${VISUAL_ARGS}
+	@$(RUN_COMMAND) -m $(DEBUGGER) -m src $(STD_ARGS)
 
 moulinette: $(OUTPUT_DIR)
 	@echo "${YELLOW}\nCreating moulinette test files...${RESET}"
@@ -129,22 +117,23 @@ help:
 #------------------------------------------------------------ Norm & Type check
 lint:
 	@echo "${YELLOW}Running flake8...${RESET}"
-	-@flake8 . && echo "${GREEN}✓ flake8 passed${RESET}" || true
+	@flake8 . && echo "${GREEN}✓ flake8 passed${RESET}"
 
 	@echo "${YELLOW}\nRunning mypy...${RESET}"
-	-@mypy ${MYPY_FLAGS} && echo "${GREEN}✓ mypy passed${RESET}" || true
+	@mypy ${MYPY_FLAGS} && echo "${GREEN}✓ mypy passed${RESET}"
 
 lint-strict:
 	@echo "${YELLOW}Running flake8...${RESET}"
-	@flake8 . && echo "${GREEN}✓ flake8 passed${RESET}" || true
+	@flake8 . && echo "${GREEN}✓ flake8 passed${RESET}"
 
 	@echo "${YELLOW}Running mypy --strict...${RESET}"
-	@mypy ${MYPY_STRICT_FLAGS} && echo "${GREEN}✓ mypy --strict passed${RESET}"|| true
+	@mypy ${MYPY_STRICT_FLAGS} && echo "${GREEN}✓ mypy --strict passed${RESET}"
 
 #------------------------------------------------------------------------ Clean
 clean:
 	@echo "${RED}Removing '.mypy_cache' folders${RESET}"
 	@find . -type d -name .mypy_cache -exec rm -rf {} +
+	@find . -type d -name .pytest_cache -exec rm -rf {} +
 
 	@echo "${RED}Removing '__pycache__' folders${RESET}"
 	@find . -type d -name __pycache__ -exec rm -rf {} +
