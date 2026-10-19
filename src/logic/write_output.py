@@ -15,6 +15,7 @@ def write_output(results: list[FunctionCallResult],
     Raises:
         CustomParseError: If the file cannot be written.
     """
+
     try:
         output_path.parent.mkdir(parents=True, exist_ok=True)
         with output_path.open("w", encoding="utf-8") as file:
@@ -23,4 +24,6 @@ def write_output(results: list[FunctionCallResult],
                       indent=2,
                       ensure_ascii=False)
     except OSError as e:
-        raise CustomParseError(f"Cannot write output file: {output_path}") from e
+        raise CustomParseError(
+            f"Cannot write output file: {output_path}"
+            ) from e

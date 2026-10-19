@@ -5,11 +5,11 @@ requires-python = ">=3.12"
 readme = "README.md"
 description = """
 This project creates a function calling tool that translates natural language
-prompts into structured function calls
+prompts into function calls with structured JSON output
 """
-authors = [
-    {name = "masanz-s",email = "masanz-s@student.codam.nl"}
-]
+
+authors = [{name = "ptsitova"}]
+
 dependencies = [
     "numpy>=2.5.1",
     "pydantic>=2.13.4",

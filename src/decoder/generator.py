@@ -7,9 +7,12 @@ from src.decoder.token_filter import get_best_valid_token_id
 from src.decoder.schema_state import SchemaState, SchemaContext
 
 
-def _get_function_by_name(name: str,
-                          functions: list[FunctionDefinition]) -> FunctionDefinition:
+def _get_function_by_name(
+        name: str,
+        functions: list[FunctionDefinition]
+        ) -> FunctionDefinition:
     """Return the function definition matching the given name"""
+
     for function in functions:
         if function.name == name:
             return function
@@ -20,6 +23,7 @@ def _get_function_by_name(name: str,
 def _build_selection_prompt(functions: list[FunctionDefinition],
                             prompt: str) -> str:
     """Build a compact prompt listing names and descriptions only"""
+
     function_list = "\n".join(
         f"- {function.name}: {function.description}"
         for function in functions
@@ -38,6 +42,7 @@ def select_function(model: Small_LLM_Model,
                     functions: list[FunctionDefinition],
                     max_tokens: int = 20) -> FunctionDefinition:
     """Select the function to call using the LLM, constrained to valid names"""
+
     model_input = _build_selection_prompt(functions, prompt)
 
     encoded = model.encode(model_input)
@@ -86,6 +91,7 @@ def generate_function_call(model: Small_LLM_Model,
                            functions: list[FunctionDefinition],
                            max_tokens: int = 100) -> str:
     """Generate a schema-valid function call token by token"""
+
     selected_function = select_function(model=model,
                                         prompt=prompt,
                                         vocabulary=vocabulary,
@@ -98,7 +104,9 @@ def generate_function_call(model: Small_LLM_Model,
                    "Preserve exact string content.\n"
                    "Return only the JSON function call.\n"
                    "Function:\n"
-                   f"{json.dumps(function_definitions, ensure_ascii=False, separators=(',', ':'))}\n\n"
+                   f"{json.dumps(function_definitions,
+                                 ensure_ascii=False,
+                                 separators=(',', ':'))}\n\n"
                    f"User request: {prompt}\n")
 
     encoded = model.encode(model_input)
@@ -116,17 +124,21 @@ def generate_function_call(model: Small_LLM_Model,
         # ------------ Forbid a token only if it would repeat 3+ times in a row
         forbidden: set[int] = set()
 
-        if len(last_two_tokens) == 2 and last_two_tokens[0] == last_two_tokens[1]:
+        if (len(last_two_tokens) == 2
+                and last_two_tokens[0] == last_two_tokens[1]):
             forbidden = {last_two_tokens[0]}
 
-        (token_id, context, token_logits_time, token_filter_time) = select_next_token(
-            model=model,
-            input_ids=input_ids,
-            current_text=generated_text,
-            vocabulary=vocabulary,
-            functions=[selected_function],
-            forbidden_ids=forbidden
-            )
+        (token_id,
+            context,
+            token_logits_time,
+            token_filter_time) = select_next_token(
+                model=model,
+                input_ids=input_ids,
+                current_text=generated_text,
+                vocabulary=vocabulary,
+                functions=[selected_function],
+                forbidden_ids=forbidden,
+                )
         logits_calls += 1
 
         logits_time += token_logits_time
@@ -139,14 +151,6 @@ def generate_function_call(model: Small_LLM_Model,
         last_two_tokens.append(token_id)
         if len(last_two_tokens) > 2:
             last_two_tokens.pop(0)
-
-        # print(
-        #     f"Token ID={token_id:>6} "
-        #     f"token={token_text!r}"
-        # )
-        # print(f"Current output: {generated_text!r}")
-
-        # context = get_schema_state(generated_text, functions)
 
         if context.state == SchemaState.COMPLETE:
             print(f"Current output: {generated_text!r}")
@@ -169,13 +173,16 @@ def generate_function_call(model: Small_LLM_Model,
     return generated_text
 
 
-def select_next_token(model: Small_LLM_Model,
-                      input_ids: list[int],
-                      current_text: str,
-                      vocabulary: dict[int, str],
-                      functions: list[FunctionDefinition],
-                      forbidden_ids: set[int] | None = None) -> tuple[int, SchemaContext, float, float]:
+def select_next_token(
+        model: Small_LLM_Model,
+        input_ids: list[int],
+        current_text: str,
+        vocabulary: dict[int, str],
+        functions: list[FunctionDefinition],
+        forbidden_ids: set[int] | None = None
+        ) -> tuple[int, SchemaContext, float, float]:
     """Select the highest-logit token that keeps the output valid"""
+
     logits_start = time.perf_counter()
     logits = model.get_logits_from_input_ids(input_ids)
     logits_time = time.perf_counter() - logits_start
@@ -194,9 +201,3 @@ def select_next_token(model: Small_LLM_Model,
     filter_time = time.perf_counter() - filter_start
 
     return token_id, context, logits_time, filter_time
-
-    # return get_best_valid_token_id(model=model,
-    #                                current_text=current_text,
-    #                                vocabulary=vocabulary,
-    #                                functions=functions,
-    #                                logits=logits)

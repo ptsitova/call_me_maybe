@@ -1,10 +1,9 @@
-# from operator import is_
-
 import numpy as np
 from llm_sdk import Small_LLM_Model
 from src.data_models.function_definition import FunctionDefinition
 from src.decoder.schema_state import SchemaContext, SchemaState
-from src.decoder.schema_validator import get_schema_state, is_valid_function_call_prefix
+from src.decoder.schema_validator import (get_schema_state,
+                                          is_valid_function_call_prefix)
 
 
 def get_valid_token_ids(model: Small_LLM_Model,
@@ -12,6 +11,7 @@ def get_valid_token_ids(model: Small_LLM_Model,
                         vocabulary: dict[int, str],
                         functions: list[FunctionDefinition]) -> list[int]:
     """Return token IDs that keep the generated text valid"""
+
     valid_token_ids: list[int] = []
 
     for token_id in vocabulary:
@@ -28,13 +28,16 @@ def get_valid_token_ids(model: Small_LLM_Model,
     return valid_token_ids
 
 
-def get_best_valid_token_id(model: Small_LLM_Model,
-                            current_text: str,
-                            vocabulary: dict[int, str],
-                            functions: list[FunctionDefinition],
-                            logits: list[float],
-                            forbidden_ids: set[int] | None = None) -> tuple[int, SchemaContext]:
-    """Return the highest-logit token that preserves schema validity."""
+def get_best_valid_token_id(
+        model: Small_LLM_Model,
+        current_text: str,
+        vocabulary: dict[int, str],
+        functions: list[FunctionDefinition],
+        logits: list[float],
+        forbidden_ids: set[int] | None = None
+        ) -> tuple[int, SchemaContext]:
+    """Return the highest-logit token that preserves schema validity"""
+
     scores = np.asarray(logits)
     total_tokens = len(scores)
 

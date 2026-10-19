@@ -9,11 +9,13 @@ from src.data_models.prompt import Prompt
 ACCEPTED_TYPES = {"string",
                   "number",
                   "integer",
-                  "boolean",}
+                  "boolean",
+                  }
 
 
 def load_function_definitions(path: Path) -> list[FunctionDefinition]:
     """Load and validate function definitions from a JSON file"""
+
     data = load_json_file(path)
 
     # ------ Checks if the input file contains an array of function definitions
@@ -31,6 +33,7 @@ def load_function_definitions(path: Path) -> list[FunctionDefinition]:
 
 def load_prompts(path: Path) -> list[Prompt]:
     """Load prompts from a JSON file"""
+
     data = load_json_file(path)
 
     # ------------------- Checks if the input file contains an array of prompts
@@ -48,6 +51,7 @@ def load_prompts(path: Path) -> list[Prompt]:
 
 def load_json_file(path: Path) -> object:
     """Load and return JSON data from a JSON file"""
+
     data = 0
 
     if not path.exists():
@@ -61,21 +65,23 @@ def load_json_file(path: Path) -> object:
 
     except json.JSONDecodeError as e:
         if data == 0:
-            raise CustomParseError(f"File contains no data: {path}")
+            raise CustomParseError(f"File contains no data: {path}") from e
         else:
-            raise CustomParseError(f"Invalid JSON in file: {path}")
+            raise CustomParseError(f"Invalid JSON in file: {path}") from e
 
     return data
 
 
 def validate_type(value_type: str, context: str) -> None:
     """Validate that a type is supported. For parameters and return value"""
+
     if value_type not in ACCEPTED_TYPES:
         raise CustomParseError(f"Unsupported {context} type: {value_type}")
 
 
 def validate_function_definition(function: FunctionDefinition) -> None:
     """Validate the parameter and return types of a function"""
+
     for parameter_name, parameter in function.parameters.items():
         validate_type(parameter.type, f"parameter '{parameter_name}'")
 
@@ -83,9 +89,10 @@ def validate_function_definition(function: FunctionDefinition) -> None:
 
 
 def validate_unique_function_names(
-    functions: list[FunctionDefinition]
-    ) -> None:
+        functions: list[FunctionDefinition]
+        ) -> None:
     """Validate that function names are unique"""
+
     names = [function.name for function in functions]
 
     if len(names) != len(set(names)):
@@ -94,6 +101,7 @@ def validate_unique_function_names(
 
 def validate_function_definitions(functions: list[FunctionDefinition]) -> None:
     """Validate all provided function definitions"""
+
     validate_unique_function_names(functions)
 
     for function in functions:

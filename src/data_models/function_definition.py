@@ -3,9 +3,9 @@ from pydantic import BaseModel
 
 
 class FunctionDefinition(BaseModel):
-	"""Represents a valid function that the LLM can call"""
+    """Represents a valid function that the LLM can call"""
 
-	name: str
-	description: str
-	parameters: dict[str, Parameter]
-	returns: Parameter
+    name: str
+    description: str
+    parameters: dict[str, Parameter]
+    returns: Parameter

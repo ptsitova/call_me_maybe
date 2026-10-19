@@ -1,7 +1,7 @@
 import sys
 import json
-from pathlib import Path
 from typing import Any
+from pathlib import Path
 import argparse
 from llm_sdk import Small_LLM_Model
 from src.decoder.vocabulary import load_vocabulary
@@ -10,13 +10,15 @@ from src.data_models.output import FunctionCallResult
 from src.data_models.function_definition import FunctionDefinition
 from src.logic.write_output import write_output
 from src.exceptions import CustomParseError
-from src.parser.input_parser import load_function_definitions, validate_function_definitions, load_prompts
+from src.parser.input_parser import (load_function_definitions,
+                                     validate_function_definitions,
+                                     load_prompts)
 
 
-def _match_parameter_types(parameters: dict,
-                           function: FunctionDefinition) -> dict:
+def _match_parameter_types(parameters: dict[str, Any],
+                           function: FunctionDefinition) -> dict[str, Any]:
     """Convert generated values to the types declared by the function"""
-    matched: dict = {}
+    matched: dict[str, Any] = {}
 
     for name, value in parameters.items():
         parameter = function.parameters.get(name)
@@ -79,8 +81,8 @@ def parse_generated_call(text: str,
                                   parameters=parameters)
     except (json.JSONDecodeError, KeyError, TypeError, ValueError) as e:
         raise CustomParseError(
-        	f"Invalid generated function call: {text!r}"
-        	) from e
+            f"Invalid generated function call: {text!r}"
+            ) from e
 
 
 def main() -> None:
@@ -128,4 +130,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-	main()
+    main()

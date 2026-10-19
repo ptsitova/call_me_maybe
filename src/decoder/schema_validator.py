@@ -2,11 +2,12 @@ import json
 from typing import Optional
 from src.data_models.function_definition import FunctionDefinition
 from src.decoder.schema_state import SchemaContext, SchemaState
-from src.decoder.constrained_decoder import is_valid_json_prefix
 
 
-def _get_function(name: str,
-                  functions: list[FunctionDefinition]) -> Optional[FunctionDefinition]:
+def _get_function(
+        name: str,
+        functions: list[FunctionDefinition]
+        ) -> Optional[FunctionDefinition]:
     """
     Return a function definition by name.
 
@@ -17,6 +18,7 @@ def _get_function(name: str,
     Returns:
         The matching function definition, or None.
     """
+
     for function in functions:
         if function.name == name:
             return function
@@ -36,6 +38,7 @@ def _function_name_state(prefix: str,
     Returns:
         Schema context describing whether the prefix is still valid.
     """
+
     if any(function.name.startswith(prefix) for function in functions):
         return SchemaContext(SchemaState.EXPECTING_FUNCTION_NAME)
 
@@ -56,10 +59,11 @@ def _parameter_name_state(prefix: str,
     Returns:
         Schema context describing whether the parameter name is valid.
     """
+
     if any(
-        name.startswith(prefix) and name not in seen_parameters
-        for name in function.parameters
-        ):
+            name.startswith(prefix) and name not in seen_parameters
+            for name in function.parameters
+            ):
         return SchemaContext(SchemaState.EXPECTING_PARAMETER_NAME)
 
     return SchemaContext(SchemaState.INVALID)
@@ -77,6 +81,7 @@ def _is_complete_value(value: str,
     Returns:
         True if the value is complete and has the expected type.
     """
+
     if not value:
         return False
 
@@ -86,12 +91,11 @@ def _is_complete_value(value: str,
         return False
 
     if parameter_type == "number":
-            return (isinstance(parsed, (int, float))
-                    and not isinstance(parsed, bool))
-
+        return (isinstance(parsed, (int, float))
+                and not isinstance(parsed, bool))
 
     if parameter_type == "integer":
-            return isinstance(parsed, int) and not isinstance(parsed, bool)
+        return isinstance(parsed, int) and not isinstance(parsed, bool)
 
     if parameter_type == "boolean":
         return isinstance(parsed, bool)
@@ -112,6 +116,7 @@ def _is_valid_integer_prefix(value: str) -> bool:
     Returns:
         True if the value can still become a valid integer.
     """
+
     if not value:
         return True
 
@@ -143,6 +148,7 @@ def _is_valid_number_prefix(value: str) -> bool:
     Returns:
         True if the value can still become a valid number.
     """
+
     if not value:
         return True
 
@@ -211,6 +217,7 @@ def _is_valid_boolean_prefix(value: str) -> bool:
     Returns:
         True if the value can still become true or false.
     """
+
     return "true".startswith(value) or "false".startswith(value)
 
 
@@ -224,6 +231,7 @@ def _is_valid_string_prefix(value: str) -> bool:
     Returns:
         True if the value can still become a valid JSON string.
     """
+
     if not value.startswith('"'):
         return False
 
@@ -258,6 +266,7 @@ def _is_valid_value_prefix(value: str,
     Returns:
         True if the value is a valid prefix for the expected type.
     """
+
     if parameter_type == "string":
         return _is_valid_string_prefix(value)
 
@@ -287,6 +296,7 @@ def _read_string(text: str,
         the closing quote. If the string is incomplete, returns the
         partial contents and None.
     """
+
     if start >= len(text) or text[start] != '"':
         return None, None
 
@@ -331,6 +341,7 @@ def _read_value_end(text: str,
         - whether the value is complete,
         - the position after the value.
     """
+
     value_text = text[start:]
 
     if parameter_type == "string":
@@ -407,6 +418,7 @@ def _parse_parameters_prefix(text: str,
     Returns:
         Current schema context.
     """
+
     if text == "{":
         if function.parameters:
             return SchemaContext(SchemaState.EXPECTING_PARAMETER_NAME,
@@ -454,7 +466,9 @@ def _parse_parameters_prefix(text: str,
             if parameter_name is None:
                 return SchemaContext(SchemaState.INVALID)
 
-            return _parameter_name_state(parameter_name, function, seen_parameters)
+            return _parameter_name_state(parameter_name,
+                                         function,
+                                         seen_parameters)
 
         if parameter_name is None:
             return SchemaContext(SchemaState.INVALID)
@@ -550,6 +564,7 @@ def get_schema_state(text: str,
     Returns:
         The schema context for the current prefix.
     """
+
     if not text:
         return SchemaContext(SchemaState.ROOT)
 
@@ -570,7 +585,7 @@ def get_schema_state(text: str,
         return SchemaContext(SchemaState.INVALID)
 
     if text[1:1 + len(name_key)] != name_key:
-            return SchemaContext(SchemaState.INVALID)
+        return SchemaContext(SchemaState.INVALID)
 
     position = 1 + len(name_key)
 
@@ -660,8 +675,6 @@ def is_valid_function_call_prefix(text: str,
     Returns:
         True if the prefix can still become a valid function call.
     """
-    # if not is_valid_json_prefix(text):
-    #     return False
 
     context = get_schema_state(text, functions)
 
