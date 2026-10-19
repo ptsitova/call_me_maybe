@@ -56,8 +56,6 @@ STD_ARGS			:= --functions_definition ${FUNC_DEF} \
 MOULINETTE_STD_ARGS	:= --functions_definition ${MOULINETTE_FUNC_DEF} \
 					   --input ${MOULINETTE_INPUT} \
 					   --output ${OUTPUT} \
-					   --visual_mode True
-
 
 
 $(VENV):
@@ -144,6 +142,9 @@ clean:
 	@echo "${RED}Removing test and output folders${RESET}"
 	@rm -rf $(OUTPUT_DIR)
 	@rm -rf $(TEST_DIR)
+	@rm -rf $(MOULINETTE_FUNC_DEF)
+	@rm -rf $(MOULINETTE_INPUT)
+	@rm -rf $(MOULINETTE_OUTPUT)
 
 fclean: clean
 	@echo "${RED}Removing '.venv'${RESET}"
@@ -151,4 +152,4 @@ fclean: clean
 	@echo "${YELLOW}\n!!! MAKE SURE YOU EXIT VENV 'deactivate' !!!${RESET}"
 
 
-.PHONY: install run test visual moulinette debug clean fclean lint lint-strict help
+.PHONY: install run test moulinette debug clean fclean lint lint-strict help

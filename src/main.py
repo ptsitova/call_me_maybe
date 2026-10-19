@@ -7,16 +7,27 @@ from llm_sdk import Small_LLM_Model
 from src.decoder.vocabulary import load_vocabulary
 from src.decoder.generator import generate_function_call
 from src.data_models.output import FunctionCallResult
+from src.data_models.function_definition import FunctionDefinition
 from src.logic.write_output import write_output
 from src.exceptions import CustomParseError
 from src.parser.input_parser import load_function_definitions, validate_function_definitions, load_prompts
-from src.tests.test_main import (
-	test_json_prefixes,
-	test_schema_states,
-	test_schema_validation,
-	test_token_filter,
-	test_generation,
-	)
+
+
+def _match_parameter_types(parameters: dict,
+                           function: FunctionDefinition) -> dict:
+    """Convert generated values to the types declared by the function"""
+    matched: dict = {}
+
+    for name, value in parameters.items():
+        parameter = function.parameters.get(name)
+
+        if parameter is not None and parameter.type == "number" \
+                and isinstance(value, int) and not isinstance(value, bool):
+            matched[name] = float(value)
+        else:
+            matched[name] = value
+
+    return matched
 
 
 def parse_args() -> argparse.Namespace:
@@ -50,13 +61,22 @@ def parse_args() -> argparse.Namespace:
 
 
 def parse_generated_call(text: str,
+                         functions: list[FunctionDefinition],
                          prompt_text: str) -> FunctionCallResult:
     """Convert generated JSON text into a validated result"""
     try:
         data = json.loads(text)
+
+        function = next((f for f in functions if f.name == data["name"]), None)
+
+        if function is None:
+            raise ValueError(f"Unknown function name: {data['name']}")
+
+        parameters = _match_parameter_types(data["parameters"], function)
+
         return FunctionCallResult(prompt=prompt_text,
                                   name=data["name"],
-                                  parameters=data["parameters"])
+                                  parameters=parameters)
     except (json.JSONDecodeError, KeyError, TypeError, ValueError) as e:
         raise CustomParseError(
         	f"Invalid generated function call: {text!r}"
@@ -89,7 +109,9 @@ def main() -> None:
                     vocabulary=vocabulary,
                     functions=functions
                     )
-                result = parse_generated_call(generated_text, prompt.prompt)
+                result = parse_generated_call(generated_text,
+                                              functions,
+                                              prompt.prompt)
                 results.append(result)
             except (ValueError, CustomParseError) as e:
                 print(f"Warning: skipping prompt {prompt.prompt!r}: {e}",
@@ -104,15 +126,6 @@ def main() -> None:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(1)
 
-    # test_json_prefixes()
-    # test_schema_validation()
-    # test_token_filter(model)
-    # test_schema_states()
-    # test_generation(model)
-
 
 if __name__ == "__main__":
 	main()
-
-
-# type number should be float and in is int 
