@@ -28,26 +28,22 @@ MOULINETTE_OUTPUT	:= ../data/output/function_calling_results.json
 #------------------------------------------------------------------- Components
 PYTHON				:= python3
 VENV				:= .venv
-# RUN_COMMAND			:= ${VENV}/bin/uv run python
+
 # ------------------------------- uv run automatically uses the project's .venv
 RUN_COMMAND			:= uv run python
 DEBUGGER			:= pdb
 
-MYPY_FLAGS 			:= . \
-					   --warn-return-any \
+MYPY_FLAGS 			:= --warn-return-any \
 					   --warn-unused-ignores \
 					   --ignore-missing-imports \
 					   --disallow-untyped-defs \
 					   --check-untyped-defs \
-					   --explicit-package-bases
+					   --explicit-package-bases \
+					   --follow-imports=silent
 
-MYPY_STRICT_FLAGS	:= . \
-					   --strict \
-					   --explicit-package-bases
-
-TEST_ARG			:= --functions_definition ${FUNC_DEF} \
-					   --test ${TEST} \
-					   --output ${OUTPUT}
+MYPY_STRICT_FLAGS	:= --strict \
+					   --explicit-package-bases \
+					   --follow-imports=silent
 
 STD_ARGS			:= --functions_definition ${FUNC_DEF} \
 					   --input ${INPUT} \
@@ -62,8 +58,7 @@ $(VENV):
 	@echo "${YELLOW}Creating virtual environment...${RESET}"
 	@uv venv  --prompt Call_Me_Maybe > /dev/null 2>&1
 
-	@echo "${CYAN}	RUN 'source ./env/bin/activate \
-	('activate.fish' if using fish)${RESET}"
+	@echo "${CYAN}	RUN 'source ./env/bin/activate${RESET}"
 
 $(OUTPUT_DIR):
 	@mkdir -p $(OUTPUT_DIR)
@@ -76,7 +71,7 @@ $(TEST_DIR):
 #--------------------------------------------------------------------- Commands
 install: $(VENV)
 	@echo "${YELLOW}Installing dependencies...${RESET}"
-	@uv sync
+	@uv sync --link-mode=copy
 	@echo "${GREEN}\nEverything successfully installed${RESET}"
 
 run: $(VENV) $(OUTPUT_DIR)
@@ -103,9 +98,7 @@ help:
 	@echo "${BOLD}Available commands:${RESET}"
 	@echo "${CYAN}  make install${RESET}     	- Create venv and install dependencies with uv"
 	@echo "${CYAN}  make run${RESET}        	- Run the program"
-	@echo "${CYAN}  make test${RESET}        	- Run the program with test .json file path"
 	@echo "${CYAN}  make debug${RESET}      	- Run with debugger (pdb by default)"
-	@echo "${CYAN}  make visual${RESET}      	- Run the program showing each step"
 	@echo "${CYAN}  make moulinette${RESET}     - Run the program with moulinette + visual"
 	@echo "${CYAN}  make lint${RESET}       	- Run flake8 and mypy"
 	@echo "${CYAN}  make lint-strict${RESET}	- Run flake8 and mypy --strict"
@@ -115,17 +108,17 @@ help:
 #------------------------------------------------------------ Norm & Type check
 lint:
 	@echo "${YELLOW}Running flake8...${RESET}"
-	@flake8 . && echo "${GREEN}✓ flake8 passed${RESET}"
+	@$(PYTHON) -m flake8 src && echo "${GREEN}✓ flake8 passed${RESET}"
 
 	@echo "${YELLOW}\nRunning mypy...${RESET}"
-	@mypy ${MYPY_FLAGS} && echo "${GREEN}✓ mypy passed${RESET}"
+	@$(PYTHON) -m mypy src ${MYPY_FLAGS} && echo "${GREEN}✓ mypy passed${RESET}"
 
 lint-strict:
 	@echo "${YELLOW}Running flake8...${RESET}"
-	@flake8 . && echo "${GREEN}✓ flake8 passed${RESET}"
+	@$(PYTHON) -m flake8 src && echo "${GREEN}✓ flake8 passed${RESET}"
 
 	@echo "${YELLOW}Running mypy --strict...${RESET}"
-	@mypy ${MYPY_STRICT_FLAGS} && echo "${GREEN}✓ mypy --strict passed${RESET}"
+	@$(PYTHON) -m mypy src ${MYPY_STRICT_FLAGS} && echo "${GREEN}✓ mypy --strict passed${RESET}"
 
 #------------------------------------------------------------------------ Clean
 clean:

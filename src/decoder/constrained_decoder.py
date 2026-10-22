@@ -2,17 +2,35 @@ import json
 
 
 def is_valid_json_prefix(text: str) -> bool:
-    """Return True if text can still become a valid JSON document"""
+    """
+    Return whether text can still become a valid JSON document.
+
+    This is the GENERIC validity check (no function schema involved).
+    It is used to sanity-check prefixes independently of any schema.
+    Two passes: if the text already parses as complete JSON, accept it
+    immediately; otherwise run the prefix parser, which tolerates the
+    text ending in the middle of a value.
+
+    Args:
+        text: Generated JSON prefix.
+
+    Returns:
+        True if the text is valid JSON or can still become one.
+    """
     if not text:
         return True
 
+    # --------------------- FAST PATH: the text is already complete, valid JSON
     try:
+        # -------------------- json.loads both validates and parses in one step
         json.loads(text)
         return True
 
     except json.JSONDecodeError:
         pass
 
+    # ---------------------------------------------- SLOW PATH: incomplete text
+    # - json.loads rejects anything unfinished, self-written parser implemented
     parser = _JsonPrefixParser(text)
 
     return parser.parse()
@@ -21,13 +39,24 @@ def is_valid_json_prefix(text: str) -> bool:
 class _JsonPrefixParser:
     """Parse JSON while allowing the document to end mid-value"""
 
-    def __init__(self, text: str) -> None:
-        """Initialize the parser"""
+    def __init__(self,
+                 text: str) -> None:
+        """
+        Initialize the parser.
+
+        Args:
+            text: The JSON prefix to validate.
+        """
         self.text = text
         self.position = 0
 
     def parse(self) -> bool:
-        """Return whether the text is a valid JSON prefix"""
+        """
+        Return whether the text is a valid JSON prefix.
+
+        Returns:
+            True if the text is complete JSON or a valid partial.
+        """
         try:
             self._skip_whitespace()
 
@@ -283,39 +312,3 @@ class _JsonPrefixParser:
     def _at_end(self) -> bool:
         """Return True when the parser reached the end of the text"""
         return self.position >= len(self.text)
-
-
-# def _has_valid_json_structure(text: str) -> bool:
-#     """Check the basic structural state of an incomplete JSON document"""
-#     stack: list[str] = []
-#     in_string = False
-#     escaped = False
-
-#     for character in text:
-#         if in_string:
-#             if escaped:
-#                 escaped = False
-#             elif character == "\\":
-#                 escaped = True
-#             elif character == '"':
-#                 in_string = False
-
-#             continue
-
-#         if character == '"':
-#             in_string = True
-#         elif character in "{[":
-#             stack.append(character)
-#         elif character == "}":
-#             if not stack or stack[-1] != "{":
-#                 return False
-#             stack.pop()
-#         elif character == "]":
-#             if not stack or stack[-1] != "[":
-#                 return False
-#             stack.pop()
-
-#     if escaped:
-#         return True
-
-#     return True

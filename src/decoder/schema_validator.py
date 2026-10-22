@@ -16,7 +16,7 @@ def _get_function(
         functions: Available function definitions.
 
     Returns:
-        The matching function definition, or None.
+        The matching function definition, or None if not found.
     """
 
     for function in functions:
@@ -60,6 +60,7 @@ def _parameter_name_state(prefix: str,
         Schema context describing whether the parameter name is valid.
     """
 
+    # ------------- Parameter must not be generated already, rejects duplicates
     if any(
             name.startswith(prefix) and name not in seen_parameters
             for name in function.parameters
@@ -85,11 +86,13 @@ def _is_complete_value(value: str,
     if not value:
         return False
 
+    # ------------- Using Python's own JSON parser to do the final syntax check
     try:
         parsed = json.loads(value)
     except (json.JSONDecodeError, TypeError, ValueError):
         return False
 
+    # --------------------------------------------------- Type check per schema
     if parameter_type == "number":
         return (isinstance(parsed, (int, float))
                 and not isinstance(parsed, bool))
@@ -132,6 +135,7 @@ def _is_valid_integer_prefix(value: str) -> bool:
     if not value.isdigit():
         return False
 
+    # ------------------------------- JSON forbids leading zeros. 01 is invalid
     if len(value) > 1 and value.startswith("0"):
         return False
 
@@ -141,6 +145,9 @@ def _is_valid_integer_prefix(value: str) -> bool:
 def _is_valid_number_prefix(value: str) -> bool:
     """
     Check whether text can become a valid JSON number.
+
+    Handles the full JSON number (float) grammar: optional minus, integer part,
+    optional fraction, optional exponent (which may carry its own sign)
 
     Args:
         value: Partial number value.
@@ -161,13 +168,16 @@ def _is_valid_number_prefix(value: str) -> bool:
     if not value:
         return True
 
+    # -------- Leading zero is fine for floats, but should be followed by '.eE'
     if value.startswith("0") and len(value) > 1:
         if value[1] not in ".eE":
             return False
 
+    # ------------------- Double check. Now the first character must be a digit
     if not value[0].isdigit():
         return False
-
+    # ------------------------------------------------- I am not strong in math
+    # ------------------- The edge case I found when accepting exponent markers
     exponent_index: Optional[int] = None
 
     for index, character in enumerate(value):
@@ -205,6 +215,7 @@ def _is_valid_number_prefix(value: str) -> bool:
         return exponent[1:].isdigit()
 
     return exponent.isdigit()
+    # return value.isdigit()
 
 
 def _is_valid_boolean_prefix(value: str) -> bool:
@@ -232,11 +243,13 @@ def _is_valid_string_prefix(value: str) -> bool:
         True if the value can still become a valid JSON string.
     """
 
+    # --------------------------------------- Must start with the opening quote
     if not value.startswith('"'):
         return False
 
+    # ------------------------------------- Track if previous character was '\'
     escaped = False
-
+    # -------------------- Check characters after \\, should be allowed by JSON
     for character in value[1:]:
         if escaped:
             if character not in '"\\/bfnrtu':
@@ -248,6 +261,7 @@ def _is_valid_string_prefix(value: str) -> bool:
             escaped = True
             continue
 
+        # ------------ Closing quote not after \\, string is complete and valid
         if character == '"':
             return True
 
@@ -297,6 +311,7 @@ def _read_string(text: str,
         partial contents and None.
     """
 
+    # --------- Check text & start arguments, must point us at an opening quote
     if start >= len(text) or text[start] != '"':
         return None, None
 
@@ -343,7 +358,7 @@ def _read_value_end(text: str,
     """
 
     value_text = text[start:]
-
+    # ------------------------------------- STRING. Looking for the closing '"'
     if parameter_type == "string":
         if not value_text.startswith('"'):
             return False, False, start
@@ -370,8 +385,8 @@ def _read_value_end(text: str,
         return (_is_valid_value_prefix(value_text, parameter_type),
                 False,
                 len(text))
-
-    if parameter_type in {"number", "integer"}:
+    # ------------------------ NUMBER, INTEGER or BOOLEAN. Looking for the ',}'
+    if parameter_type in {"number", "integer", "boolean"}:
         end = start
 
         while end < len(text) and text[end] not in ",}":
@@ -385,22 +400,7 @@ def _read_value_end(text: str,
         complete = _is_complete_value(value, parameter_type)
 
         return True, complete, end
-
-    if parameter_type == "boolean":
-        end = start
-
-        while end < len(text) and text[end] not in ",}":
-            end += 1
-
-        value = text[start:end]
-
-        if not _is_valid_value_prefix(value, parameter_type):
-            return False, False, end
-
-        complete = _is_complete_value(value, parameter_type)
-
-        return True, complete, end
-
+    # ------------------------------------- Unknown parameter type: never valid
     return False, False, start
 
 
@@ -410,6 +410,12 @@ def _parse_parameters_prefix(text: str,
     """
     Determine the schema state inside the parameters object.
 
+    Walks the "parameters" JSON object character by character: each parameter
+    name, colon, value, and separator is validated against the function's
+    declared schema. Every exit point returns a SchemaContext telling decoder
+    what kind of token may come next, or INVALID if the text has wandered off
+    the only allowed path.
+
     Args:
         text: Text beginning with the opening parameter-object brace.
         function: Selected function definition.
@@ -418,32 +424,36 @@ def _parse_parameters_prefix(text: str,
     Returns:
         Current schema context.
     """
-
+    # ------- In case of the only '{' character, function or expects parameters
     if text == "{":
         if function.parameters:
             return SchemaContext(SchemaState.EXPECTING_PARAMETER_NAME,
                                  function_name=function_name)
-
+        # --------------------------------------- or expects closing the object
         return SchemaContext(SchemaState.EXPECTING_FUNCTION_CALL_END,
                              function_name=function_name)
 
+    # --------------------------------------------- Check if it starts with '{'
     if not text.startswith("{"):
         return SchemaContext(SchemaState.INVALID)
 
     position = 1
     seen_parameters: set[str] = set()
 
+    # --------------------------- Each iteration consumes one "name":value pair
     while True:
+        # ------------------- Text ends here: waiting for parameter name or '}'
         if position >= len(text):
             return SchemaContext(SchemaState.EXPECTING_PARAMETER_NAME,
                                  function_name=function_name)
-
+        # ======================================================= OPTION 1: '}'
         if text[position] == "}":
+            # --------------- Every declared parameter must have been generated
             if seen_parameters != set(function.parameters):
                 return SchemaContext(SchemaState.INVALID)
 
             position += 1
-
+            # ------------------------------ End of text: expect the last brace
             if position == len(text):
                 return SchemaContext(SchemaState.EXPECTING_FUNCTION_CALL_END,
                                      function_name=function_name)
@@ -457,15 +467,17 @@ def _parse_parameters_prefix(text: str,
 
             return SchemaContext(SchemaState.INVALID)
 
+        # ============================================ OPTION 2: parameter name
         if text[position] != '"':
             return SchemaContext(SchemaState.INVALID)
 
+        # --------- Read the name, key_end is None while the string is not over
         parameter_name, key_end = _read_string(text, position)
 
         if key_end is None:
             if parameter_name is None:
                 return SchemaContext(SchemaState.INVALID)
-
+            # --------------------------------- Parameter name is still partial
             return _parameter_name_state(parameter_name,
                                          function,
                                          seen_parameters)
@@ -481,6 +493,7 @@ def _parse_parameters_prefix(text: str,
 
         position = key_end
 
+        # -------------- Text ends right after the name: a colon must come next
         if position == len(text):
             return SchemaContext(SchemaState.EXPECTING_PARAMETER_VALUE,
                                  function_name=function_name,
@@ -491,13 +504,16 @@ def _parse_parameters_prefix(text: str,
 
         position += 1
 
+        # ---------------- Text ends after the colon: the value must start next
         if position == len(text):
             return SchemaContext(SchemaState.EXPECTING_PARAMETER_VALUE,
                                  function_name=function_name,
                                  parameter_name=parameter_name)
 
+        # ----------------------------------------- Get declared parameter type
         parameter_type = function.parameters[parameter_name].type
 
+        # --------------------------------------------- Validate parameter type
         valid, complete, value_end = _read_value_end(text,
                                                      position,
                                                      parameter_type)
@@ -509,7 +525,7 @@ def _parse_parameters_prefix(text: str,
             return SchemaContext(SchemaState.EXPECTING_PARAMETER_VALUE,
                                  function_name=function_name,
                                  parameter_name=parameter_name)
-
+        # --------------- Value complete: record the parameter and move past it
         seen_parameters.add(parameter_name)
         position = value_end
 
@@ -537,11 +553,13 @@ def _parse_parameters_prefix(text: str,
 
             return SchemaContext(SchemaState.INVALID)
 
+        # ------------------------- After a value only ',' character is allowed
         if text[position] != ",":
             return SchemaContext(SchemaState.INVALID)
 
         position += 1
 
+        # ------------- Text ends after the comma: a new parameter name follows
         if position == len(text):
             return SchemaContext(SchemaState.EXPECTING_PARAMETER_NAME,
                                  function_name=function_name)
@@ -549,6 +567,7 @@ def _parse_parameters_prefix(text: str,
         if text[position] == "}":
             return SchemaContext(SchemaState.INVALID)
 
+        # --- All checks passed: loop back and parse the next "name":value pair
         continue
 
 
@@ -557,6 +576,10 @@ def get_schema_state(text: str,
     """
     Determine the current state of a function-call JSON prefix.
 
+    This is the entry point of the state machine: it validates the fixed
+    skeleton of the call (name, parameters) and delegates the inside of the
+    parameters object to _parse_parameters_prefix.
+
     Args:
         text: Generated JSON prefix.
         functions: Available function definitions.
@@ -564,7 +587,7 @@ def get_schema_state(text: str,
     Returns:
         The schema context for the current prefix.
     """
-
+    # ================================== Nothing generated yet, waiting for '{'
     if not text:
         return SchemaContext(SchemaState.ROOT)
 
@@ -576,6 +599,7 @@ def get_schema_state(text: str,
 
     name_key = '"name"'
 
+    # --------------------------------------- Is it a valid part of the 'name'?
     if len(text) < 1 + len(name_key):
         partial = text[1:]
 
@@ -589,6 +613,7 @@ def get_schema_state(text: str,
 
     position = 1 + len(name_key)
 
+    # ------------------------------ Key 'name' is done: next must be the colon
     if position == len(text):
         return SchemaContext(SchemaState.EXPECTING_FUNCTION_NAME)
 
@@ -597,9 +622,11 @@ def get_schema_state(text: str,
 
     position += 1
 
+    # -------------------- Text ends after the colon: the function name is next
     if position == len(text):
         return SchemaContext(SchemaState.EXPECTING_FUNCTION_NAME)
 
+    # ========================== THE FUNCTION NAME: must match a known function
     if text[position] != '"':
         return SchemaContext(SchemaState.INVALID)
 
@@ -615,6 +642,7 @@ def get_schema_state(text: str,
     if function_name is None:
         return SchemaContext(SchemaState.INVALID)
 
+    # ------------------- Name complete: must exactly match a declared function
     function = _get_function(function_name, functions)
 
     if function is None:
@@ -624,6 +652,7 @@ def get_schema_state(text: str,
         return SchemaContext(SchemaState.EXPECTING_PARAMETERS_KEY,
                              function_name=function_name)
 
+    # ======== The "parameters" key, validated the same way as the 'name' above
     remainder = text[name_end:]
 
     parameters_key = ',"parameters"'
@@ -655,6 +684,7 @@ def get_schema_state(text: str,
 
     parameters_text = text[position:]
 
+    # ========= THE PARAMETERS OBJECT: dedicated parser, which knows the schema
     if not parameters_text.startswith("{"):
         return SchemaContext(SchemaState.INVALID)
 
@@ -667,6 +697,10 @@ def is_valid_function_call_prefix(text: str,
                                   functions: list[FunctionDefinition]) -> bool:
     """
     Return whether text can become a schema-valid function call.
+
+    This is the boolean interface over the state machine, used by the
+    decoder's token filter: a candidate token is acceptable exactly
+    when its text keeps the prefix out of the INVALID state.
 
     Args:
         text: Generated JSON prefix.
