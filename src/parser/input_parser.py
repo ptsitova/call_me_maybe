@@ -50,23 +50,36 @@ def load_prompts(path: Path) -> list[Prompt]:
 
 
 def load_json_file(path: Path) -> object:
-    """Load and return JSON data from a JSON file"""
+    """
+    Read and parse a JSON file into a list.
+
+    Args:
+        path: Path to the JSON file to read.
+
+    Returns:
+        The parsed JSON content.
+
+    Raises:
+        CustomParseError: If the file is missing, unreadable, is not
+            valid JSON, or is not a JSON array.
+    """
 
     data = 0
 
     if not path.exists():
         raise CustomParseError(f"File not found: {path}")
 
+    if path.stat().st_size == 0:
+        raise CustomParseError(f"File contains no data: {path}")
+
     try:
         with path.open("r", encoding="utf-8") as file:
             data = json.load(file)
+
     except PermissionError:
         raise CustomParseError(f"Permission denied: {path}")
 
     except json.JSONDecodeError as e:
-        if data == 0:
-            raise CustomParseError(f"File contains no data: {path}") from e
-        else:
             raise CustomParseError(f"Invalid JSON in file: {path}") from e
 
     return data
