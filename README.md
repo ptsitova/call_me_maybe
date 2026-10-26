@@ -69,7 +69,6 @@ uv run python -m src \
  | `make lint`    | flake8 + mypy (must pass with zero errors) |
  | `make clean`   | Remove caches and generated output |
  | `make fclean`  | `clean` + remove the virtual environment |
- | `make test`    | Run the unit test suite with pytest |
 
 ## Algorithm Explanation: Constrained Decoding
 
@@ -119,10 +118,6 @@ other things:
   (functions with zero parameters accept an empty object).
 - Generation is complete only when the full call closes with both braces.
 
-Because invalid tokens are rejected *before* emission, malformed output is
-impossible by construction — no post-hoc "retry until it parses" loop is
-needed.
-
 ### 3. Anti-repetition guard
 
 Small models occasionally lock into a greedy loop (emitting the same token
@@ -133,8 +128,7 @@ harming legitimate repetition (e.g. the digit `4` in `144`).
 
 ## Design Decisions
 
-- **Filtering at the vocabulary level, not output repair.** Alternative
-  designs generate freely and re-prompt/repair when `json.loads` fails.
+- **Filtering at the vocabulary level, not output repair.** 
   Filtering guarantees validity by construction and never wastes a forward
   pass on doomed generations.
 - **Two-stage generation (selection, then parameters).** A single prompt
@@ -147,14 +141,11 @@ harming legitimate repetition (e.g. the digit `4` in `144`).
   generic "is this valid JSON so far?" parser (also implemented) cannot
   reject schema-level errors such as unknown function names or wrong
   parameter types. The state machine checks schema and syntax in one pass.
-- **pydantic for all data models.** Function definitions, prompts, and
+- **Pydantic for all data models.** Function definitions, prompts, and
   results are pydantic models, giving validation and clear error messages
   at the input/output boundaries (including rejecting prompt entries with
   unknown or missing keys).
-- **Greedy decoding with a repetition guard.** Temperature sampling
-  introduces run-to-run variance; greedy + guard proved deterministic and
-  accurate on the test prompts.
-- **Fail-safe per prompt.** A generation that cannot complete (e.g. hits
+- **Error handling design.** A generation that cannot complete (e.g. hits
   the token budget) is logged and skipped rather than crashing the run;
   the other prompts still produce results. Structural input errors (missing
   files, invalid JSON) abort with a clean error message and non-zero exit.
@@ -195,30 +186,6 @@ string, square root, regex substitution):
    conflated decimal points with exponent markers (making `1.5e-3`
    impossible to generate) and rejected signed exponents. Both were caught
    by unit tests and fixed.
-5. **Illegal string escapes.** A JSON string can only contain specific
-   escape sequences; without a whitelist check the model could emit `\d`
-   (invalid JSON) instead of `\\d`. The prefix validator now enforces legal
-   escapes during generation.
-6. **Type fidelity.** For `number`-typed parameters the model naturally
-   emits `3` (an integer literal); expected outputs use `3.0`. A final
-   type-matching step converts values to the types declared in the
-   function definition.
-
-## Testing Strategy
-
-- **Unit tests (pytest, 24 tests)** covering:
-  - input loading and validation (missing files, invalid JSON, wrong
-    structure, duplicate function names, unsupported types);
-  - the schema state machine (partial names, parameter names/values/
-    separators, zero-parameter functions, booleans, string escapes,
-    number edge cases including scientific notation, required parameters,
-    duplicate keys);
-  - output writing (nested paths, empty results, unwritable targets);
-  - type matching (number parameters serialized as floats).
-- **Manual end-to-end runs** on the development prompt set, checking the
-  generated output file against the expected calls.
-- **Lint/type checking**: flake8 and mypy (strict flags) must pass with
-  zero errors.
 
 ## Example Usage
 
@@ -279,69 +246,10 @@ running `make run` produces `data/output/function_calling_results.json`:
 
 AI assistants were used throughout the project as a development aid:
 
-- **Architecture and design review**: discussing the two-stage generation
-  split and the vocabulary-filtering approach, and its performance
-  implications.
-- **Debugging**: analyzing crashes and output corruption (indentation
+- **Architecture and design review**: Explaining complex concepts related to          LLM's, discussing the two-stage generation
+  split and the vocabulary-filtering approach. Also AI provided commands and guidance into optimizing the computer for installing all dependencies and suggested constrained decoding approaches for more accurate results
+- **Debugging**: Help fix unprecedented errors due to the LLM probability of choosing logits, analyzing crashes and output corruption (indentation
   errors, greedy repetition loops, number-prefix validator bugs) from
   error traces and timing data.
-- **Testing**: drafting the pytest edge-case suite (later verified and
-  extended manually); one test expectation was itself corrected based on
-  results.
-- **Documentation**: structuring this README; all technical claims were
+- **Documentation**: Writting accurate docstrings, structuring this README; all technical claims were
   verified against the actual code and measurements.
-
-All generated code was reviewed, tested, and understood by the author; the
-design decisions and trade-offs described above were evaluated and
-validated experimentally during development.
-```
-
----
-
-## Resources
-This is a list of multiple resources use through out the life-cycle of the project
-
-### LLM
-- [Constrained Decoding](https://www.aidancooper.co.uk/constrained-decoding/)
-- [Implementing Constrained Decoding](https://medium.com/@albersj66/part-6-implementing-constrained-decoding-for-phi-3-vision-2c72a1be6a17)
-- [Function calling with LLMs](https://www.promptingguide.ai/applications/function_calling)
-- [Understand Tokens](https://learn.microsoft.com/en-us/dotnet/ai/conceptual/understanding-tokens)
-- [LLMs -WIKI](https://en.wikipedia.org/wiki/Large_language_model)
-- [How do LLMs work](https://medium.com/data-science-at-microsoft/how-large-language-models-work-91c362f5b78f)
-- [Structured Output from LLMs](https://www.youtube.com/watch?v=xpvFinvqRCA)
-- [Qwen Model](https://huggingface.co/Qwen/Qwen3-0.6B)
-- [Qwen Docs](https://qwen.readthedocs.io/en/latest/getting_started/concepts.html)
-- [How Constrained Decoding Works](https://medium.com/@sebuzdugan/make-invalid-json-impossible-how-constrained-decoding-actually-works-5a512106396a)
-
-### VENV
-- [UV and Environments](https://docs.astral.sh/uv/pip/environments/)
-- [Writing your pyproject.toml](https://packaging.python.org/en/latest/guides/writing-pyproject-toml/)
-
-### Python Specifics
-- [Argparse library](https://docs.python.org/3/library/argparse.html)
-- [Argparse tutorial](https://www.youtube.com/watch?v=tirLko5urBo)
-- [Working with JSON data in Python](https://realpython.com/python-json/)
-- [Using Qwen in Python](https://qwen.readthedocs.io/en/stable/getting_started/quickstart.html)
-- [Pytorch Doc](https://pytorch.org/)
-- [Regular Expressions in Python](https://www.youtube.com/watch?v=wnuBwl2ekmo)
-- [Python RegEx](https://www.w3schools.com/python/python_regex.asp)
-
----
-
-## AI Usage
-
-**AI was NOT used to generate code.** All function implementations were written by Martin™.
-
-**Where AI was used:**
-- Explaining complex concepts related to LLM's
-- Help fix unprecedented errors due to the LLM probability of choosing logits
-- Suggested constrained decoding approaches for more accurate results
-- Provided commands and guidance into optimizing the computer for installing all dependencies
-- Writting accurate docstrings
-- Suggesting best way of organizing the files and functions within them for clarity and
-readability
-
-This README.md file was done by **human fingers, sweat and tears**. No AI wrote a single
-line of text :)
-
----
