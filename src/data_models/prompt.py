@@ -14,6 +14,6 @@ class Prompt(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    text: str = Field(default="")
+    prompt: str = Field(default="")
     name: str = Field(default="")
     parameters: dict[str, Any] = Field(default_factory=dict)
