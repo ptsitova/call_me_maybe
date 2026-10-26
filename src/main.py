@@ -160,17 +160,17 @@ def main() -> None:
                 # ------------------- Token by token generation by generator.py
                 generated_text = generate_function_call(
                     model=model,
-                    prompt=prompt.prompt,
+                    prompt=prompt.text,
                     vocabulary=vocabulary,
                     functions=functions
                     )
                 # ---------- Parse the JSON and match value types to the schema
                 result = parse_generated_call(generated_text,
                                               functions,
-                                              prompt.prompt)
+                                              prompt.text)
                 results.append(result)
             except (ValueError, CustomParseError) as e:
-                print(f"Warning: skipping prompt {prompt.prompt!r}: {e}",
+                print(f"Warning: skipping prompt {prompt.text!r}: {e}",
                       file=sys.stderr)
                 continue
 
