@@ -106,19 +106,19 @@ help:
 	@echo "${CYAN}  make fclean${RESET}     	- Remove venv and cache"
 
 #------------------------------------------------------------ Norm & Type check
-lint:
+lint: clean
 	@echo "${YELLOW}Running flake8...${RESET}"
-	@$(PYTHON) -m flake8 src && echo "${GREEN}✓ flake8 passed${RESET}"
+	@uv run flake8 src && echo "${GREEN}✓ flake8 passed${RESET}"
 
 	@echo "${YELLOW}\nRunning mypy...${RESET}"
-	@$(PYTHON) -m mypy src ${MYPY_FLAGS} && echo "${GREEN}✓ mypy passed${RESET}"
+	@uv run mypy src ${MYPY_FLAGS} --show-traceback && echo "${GREEN}✓ mypy passed${RESET}"
 
-lint-strict:
+lint-strict: clean
 	@echo "${YELLOW}Running flake8...${RESET}"
-	@$(PYTHON) -m flake8 src && echo "${GREEN}✓ flake8 passed${RESET}"
+	@uv run flake8 src && echo "${GREEN}✓ flake8 passed${RESET}"
 
 	@echo "${YELLOW}Running mypy --strict...${RESET}"
-	@$(PYTHON) -m mypy src ${MYPY_STRICT_FLAGS} && echo "${GREEN}✓ mypy --strict passed${RESET}"
+	@uv run mypy src ${MYPY_STRICT_FLAGS} && echo "${GREEN}✓ mypy --strict passed${RESET}"
 
 #------------------------------------------------------------------------ Clean
 clean:

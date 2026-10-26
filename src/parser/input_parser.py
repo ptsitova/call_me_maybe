@@ -6,6 +6,8 @@ from src.data_models.function_definition import FunctionDefinition
 from src.data_models.prompt import Prompt
 
 
+# ----------------------------------- Types that the state machine can validate
+# ------------ Anything else is rejected at load time, before running the model
 ACCEPTED_TYPES = {"string",
                   "number",
                   "integer",
@@ -14,7 +16,18 @@ ACCEPTED_TYPES = {"string",
 
 
 def load_function_definitions(path: Path) -> list[FunctionDefinition]:
-    """Load and validate function definitions from a JSON file"""
+    """
+    Load and validate function definitions from a JSON file.
+
+    Args:
+        path: Path to the functions definition JSON file.
+
+    Returns:
+        The validated list of function definitions.
+
+    Raises:
+        CustomParseError: On any load or validation failure.
+    """
 
     data = load_json_file(path)
 
@@ -23,7 +36,7 @@ def load_function_definitions(path: Path) -> list[FunctionDefinition]:
         raise CustomParseError(
             "Function definitions must be stored as a JSON array."
         )
-
+    # ------------------------- Validate every entry through the pydantic model
     try:
         return [FunctionDefinition.model_validate(function)
                 for function in data]
@@ -32,7 +45,18 @@ def load_function_definitions(path: Path) -> list[FunctionDefinition]:
 
 
 def load_prompts(path: Path) -> list[Prompt]:
-    """Load prompts from a JSON file"""
+    """
+    Load prompts from a JSON file.
+
+    Args:
+        path: Path to the input prompts JSON file.
+
+    Returns:
+        The validated list of prompts.
+
+    Raises:
+        CustomParseError: On any load or validation failure.
+    """
 
     data = load_json_file(path)
 
@@ -42,6 +66,7 @@ def load_prompts(path: Path) -> list[Prompt]:
             "Function calling tests (prompts) must be stored as a JSON array."
         )
 
+    # ------------------------- Validate every entry through the pydantic model
     try:
         return [Prompt.model_validate(prompt)
                 for prompt in data]
@@ -80,21 +105,40 @@ def load_json_file(path: Path) -> object:
         raise CustomParseError(f"Permission denied: {path}")
 
     except json.JSONDecodeError as e:
-            raise CustomParseError(f"Invalid JSON in file: {path}") from e
+        raise CustomParseError(f"Invalid JSON in file: {path}") from e
 
     return data
 
 
 def validate_type(value_type: str, context: str) -> None:
-    """Validate that a type is supported. For parameters and return value"""
+    """
+    Validate that a type is supported.
+
+    Args:
+        value_type: The type to check.
+        context: What the type describes, used in the error message
+            (e.g. "parameter 'a'" or "return").
+
+    Raises:
+        CustomParseError: If the type is not in ACCEPTED_TYPES.
+    """
 
     if value_type not in ACCEPTED_TYPES:
         raise CustomParseError(f"Unsupported {context} type: {value_type}")
 
 
 def validate_function_definition(function: FunctionDefinition) -> None:
-    """Validate the parameter and return types of a function"""
+    """
+    Validate that function names are unique.
 
+    Args:
+        functions: Loaded function definitions.
+
+    Raises:
+        CustomParseError: If any name appears twice.
+    """
+
+    # --------------- Check every declared parameter type, then the return type
     for parameter_name, parameter in function.parameters.items():
         validate_type(parameter.type, f"parameter '{parameter_name}'")
 
@@ -104,8 +148,17 @@ def validate_function_definition(function: FunctionDefinition) -> None:
 def validate_unique_function_names(
         functions: list[FunctionDefinition]
         ) -> None:
-    """Validate that function names are unique"""
+    """
+    Validate that function names are unique.
 
+    Args:
+        functions: Loaded function definitions.
+
+    Raises:
+        CustomParseError: If any name appears twice.
+    """
+
+    # --------------- A set drops duplicates,and length mismatch finds them all
     names = [function.name for function in functions]
 
     if len(names) != len(set(names)):
@@ -113,8 +166,21 @@ def validate_unique_function_names(
 
 
 def validate_function_definitions(functions: list[FunctionDefinition]) -> None:
-    """Validate all provided function definitions"""
+    """
+    Validate all provided function definitions.
 
+    Runs the full set of checks: unique names, and supported parameter/return
+    types for every function. Called once from main() right after loading,
+    so all schema problems surface before any LLM time is spent.
+
+    Args:
+        functions: Loaded function definitions.
+
+    Raises:
+        CustomParseError: If any check fails.
+    """
+
+    # ----------------------- Whole-file checks first, then per-function checks
     validate_unique_function_names(functions)
 
     for function in functions:

@@ -331,7 +331,7 @@ class _JsonPrefixParser:
             if not self.text[self.position].isdigit():
                 raise ValueError("Invalid number.")
 
-        # --------- For integers there are 2 options: "0" or a nonzero digit
+        # ------------ For integers there are 2 options: "0" or a nonzero digit
         if self.text[self.position] == "0":
             self.position += 1
 

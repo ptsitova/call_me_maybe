@@ -6,6 +6,7 @@ from typing import Optional
 class SchemaState(str, Enum):
     """Represents the current position in a function-call JSON object"""
 
+    # ---------------------- The states in the order the JSON skeleton is built
     ROOT = "root"
     EXPECTING_NAME = "expecting_name"
     EXPECTING_FUNCTION_NAME = "expecting_function_name"
@@ -21,9 +22,15 @@ class SchemaState(str, Enum):
 
 @dataclass
 class SchemaContext:
-    """Stores information about the current function-call schema state"""
+    """
+    Stores information about the current function-call schema state.
+
+    Carries the state plus what has been decided so far, so callers
+    never re-parse the text themselves: once the function name is
+    known, it is attached to every later state; likewise the current
+    parameter name once generation moves inside its value.
+    """
 
     state: SchemaState
     function_name: Optional[str] = None
     parameter_name: Optional[str] = None
-    # parameter_type: Optional[str] = None

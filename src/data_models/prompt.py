@@ -3,16 +3,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class Prompt(BaseModel):
-    """Represent a single user prompt and its function-calling state.
+    """
+    Represent a single user prompt from the input file.
 
-    Holds the raw prompt text and the selected function name (if any)
-    and extracted parameters, and builds the chat-formatted
-    system/user prompts sent to the LLM at each stage.
-
-    Attributes:
-        prompt (str): The raw user prompt text
-        name (str): Name of the function selected for this prompt
-        parameters (dict[str, Any]): Extracted parameters for the function
+    extra="forbid" is the important setting: without it, an entry with
+    a typo or wrong key ({"text": "hi"} instead of {"prompt": "hi"})
+    would silently load with all-empty fields and produce a garbage
+    output entry. With it, the entry is rejected and reported.
     """
 
     model_config = ConfigDict(extra="forbid")

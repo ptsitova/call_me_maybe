@@ -6,23 +6,28 @@ from src.exceptions import CustomParseError
 
 def write_output(results: list[FunctionCallResult],
                  output_path: Path) -> None:
-    """Write function call results to a JSON file.
+    """
+    Write the generated results to the output JSON file.
 
     Args:
-        results: List of generated function call results.
-        output_path: Path of the output JSON file.
+        results: Generated function calls, one per prompt.
+        output_path: Destination file path.
 
     Raises:
         CustomParseError: If the file cannot be written.
     """
 
+    # ----- Model_dump() gives plain dicts with the prompt/name/parameters keys
+    data = [result.model_dump() for result in results]
+
     try:
+        # --------- Create output directory with every missing parent directory
         output_path.parent.mkdir(parents=True, exist_ok=True)
+
+        # ------------------------------- Write the data out, if errors - catch
         with output_path.open("w", encoding="utf-8") as file:
-            json.dump([result.model_dump() for result in results],
-                      file,
-                      indent=2,
-                      ensure_ascii=False)
+            json.dump(data, file, indent=2)
+
     except OSError as e:
         raise CustomParseError(
             f"Cannot write output file: {output_path}"
